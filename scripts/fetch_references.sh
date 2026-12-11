@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 把参考用的开源仓库拉到 references/（不入库，供阅读与借鉴）。
-# 用法：./scripts/fetch_references.sh [all|leap|dex|menagerie|robosuite|maniskill|isaaclab]
+# 用法：./scripts/fetch_references.sh [base|grasp|vision|sim|all|<单个名字>]
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -8,19 +8,39 @@ cd "${REPO_ROOT}"
 mkdir -p references
 
 declare -A REPOS=(
-    [leap]="leap-hand/LEAP_Hand_API"
-    [dex]="dexsuite/dex-retargeting"
     [menagerie]="google-deepmind/mujoco_menagerie"
-    [robosuite]="ARISE-Initiative/robosuite"
+    [dex]="dexsuite/dex-retargeting"
+    [leap]="leap-hand/LEAP_Hand_API"
+    [bodex]="JYChen18/BODex"
+    [dexgraspbench]="JYChen18/DexGraspBench"
+    [dexlearn]="JYChen18/DexLearn"
+    [adgnet]="huikul/adgnet"
+    [lightning]="zhaohengyin/lightning-grasp"
+    [easyhandeye2]="marcoesposito1988/easy_handeye2"
+    [apriltag_ros]="AprilRobotics/apriltag_ros"
+    [isaacgymenvs]="isaac-sim/IsaacGymEnvs"
     [maniskill]="haosulab/ManiSkill"
-    [isaaclab]="isaac-sim/IsaacLab"
+    [robosuite]="ARISE-Initiative/robosuite"
 )
 
+declare -A GROUPS=(
+    [base]="menagerie dex leap"
+    [grasp]="bodex dexgraspbench dexlearn adgnet lightning"
+    [vision]="easyhandeye2 apriltag_ros"
+    [sim]="isaacgymenvs maniskill robosuite"
+)
+GROUPS[all]="${GROUPS[base]} ${GROUPS[grasp]} ${GROUPS[vision]} ${GROUPS[sim]}"
+
 clone_one() {
-    local name="$1" repo="${REPOS[$1]}"
+    local name="$1"
+    local repo="${REPOS[$name]:-}"
     local dest="references/${name}"
+    if [ -z "${repo}" ]; then
+        echo "   ⚠️  未知仓库：${name}，跳过" >&2
+        return 0
+    fi
     if [ -d "${dest}/.git" ]; then
-        echo "   ${name} 已存在，跳过（要更新：cd ${dest} && git pull）"
+        echo "   ${name} 已存在，跳过（更新：cd ${dest} && git pull）"
         return 0
     fi
     echo "   克隆 ${repo} → ${dest}"
@@ -31,19 +51,17 @@ clone_one() {
     fi
 }
 
-target="${1:-all}"
-if [ "${target}" != "all" ] && [ -z "${REPOS[$target]:-}" ]; then
-    echo "未知目标：${target}" >&2
-    echo "可选：all leap dex menagerie robosuite maniskill isaaclab" >&2
-    exit 1
-fi
-
-if [ "${target}" = "all" ]; then
-    for name in leap dex menagerie robosuite maniskill isaaclab; do
+target="${1:-base}"
+if [ -n "${GROUPS[$target]:-}" ]; then
+    for name in ${GROUPS[$target]}; do
         clone_one "${name}"
     done
-else
+elif [ -n "${REPOS[$target]:-}" ]; then
     clone_one "${target}"
+else
+    echo "未知目标：${target}" >&2
+    echo "可选：base / grasp / vision / sim / all，或单个：${!REPOS[*]}" >&2
+    exit 1
 fi
 
 echo

@@ -4,62 +4,107 @@
 
 ## 1. 复用规则（写进项目底层约定）
 
-1. **先查再用**：写新功能前，按顺序查三处——官方 SDK demo（`third_party/agilink_omnihand_sdk/.../demo/omnihand_2025/`）、本文第 2 节的仓库、本仓库 `core_sdk/` 已有封装。
+1. **先查再用**：写新功能前，按顺序查——官方 SDK demo（`third_party/agilink_omnihand_sdk/.../demo/omnihand_2025/`）、本文的仓库、本仓库 `core_sdk/` 已有封装。
 2. **复制必须带出处**：文件头注明 `来源：<仓库>/<路径>（commit/日期）`，改过的地方写清楚。
 3. **不整包拷贝**：只摘需要的片段，避免体积和许可证问题。
-4. **许可证要看清**：官方 SDK 是 **Mulan PSL v2**；`assets/omnihand_description` 是 **Apache-2.0**；其余仓库以各自 `LICENSE` 为准，拿不准先问负责人。
+4. **许可证要看清**：官方 SDK 是 **Mulan PSL v2**；`assets/omnihand_description` 是 **Apache-2.0**；其余见下表，**标"需确认/无 LICENSE"的不要直接搬进项目**。
 5. **能复用就不重写**：通信、协议、关节换算这类底层，官方 demo 已经跑通过，自己重写属于浪费工期。
 
 ## 2. 官方 SDK 里的现成 demo（最优先复用）
 
-路径：`third_party/agilink_omnihand_sdk/windows/x64/python/demo/omnihand_2025/`
-（运行 `./scripts/setup_env.sh` 后才有；共 24 个）
+路径：`third_party/agilink_omnihand_sdk/windows/x64/python/demo/omnihand_2025/`（24 个）
 
 | 分类 | 文件 | 能直接借什么 |
 | :--- | :--- | :--- |
 | 连接 / SocketCAN | `demo_socketcan.py` | 最小连接与收发，排查链路第一份参考 |
-| 连接 / 适配器 | `demo_canfd_id.py`、`demo_canfd_serial.py` | ZLG/HCAN 适配器识别，换适配器时用 |
-| 多点 / 多通道 | `demo_set_motor_via_multicans.py`、`demo_set_motor_via_multichannels.py`、`demo_set_motor_via_multisocketcans.py` | 多手/多通道控制结构 |
-| 硬件信息 | `demo_get_hardware_info.py` | 机型/固件信息读取（我们 `check_hardware.py` 的参考） |
-| 基础运动 | `demo_set_angle.py`、`demo_set_motor.py`、`demo_set_motion.py` | 关节角下发、手势、运动序列 |
-| 关节扫描 | `demo_joint_rad_sweep.py` | 单关节从下限扫到上限——**Demo 1 调姿态时直接改这个** |
-| 混合控制 | `demo_mix_ctrl_pos_torque.py`、`demo_mix_ctrl_pos_vel_torque.py` | 位置+电流 / 位置+速度+电流，Demo 1 加夹持力时用 |
-| 监控 | `demo_monitor_current.py`、`demo_monitor_temperature.py`、`demo_monitor_error.py` | 电流/温度/错误码，判断"是否夹住"的关键信号 |
-| 记录 / 可靠性 | `demo_set_get_reliability_csv.py`、`demo_set_get_fist_reliability_csv.py`、`demo_100set_and_20tactile_reliability.py` | 批量测试 + CSV 记录的结构，可直接套 |
-| 触觉（本机无） | `demo_tactile_sensor.py`、`demo_tactile_sensor_raw.py` 等 | 标准版无触觉，只作了解，不接 |
+| 连接 / 适配器 | `demo_canfd_id.py`、`demo_canfd_serial.py` | ZLG/HCAN 适配器识别 |
+| 多点 / 多通道 | `demo_set_motor_via_multicans.py`、`demo_set_motor_via_multichannels.py`、`demo_set_motor_via_multisocketcans.py` | 多手/多通道结构 |
+| 硬件信息 | `demo_get_hardware_info.py` | 机型/固件读取（`check_hardware.py` 的参考） |
+| 基础运动 | `demo_set_angle.py`、`demo_set_motor.py`、`demo_set_motion.py` | 关节角下发、手势、序列 |
+| 关节扫描 | `demo_joint_rad_sweep.py` | 单关节限位扫描，**Demo 1 调姿态直接改这个** |
+| 混合控制 | `demo_mix_ctrl_pos_torque.py`、`demo_mix_ctrl_pos_vel_torque.py` | 位置+电流 / 位置+速度+电流，**加夹持力时用** |
+| 监控 | `demo_monitor_current.py`、`demo_monitor_temperature.py`、`demo_monitor_error.py` | 电流/温度/错误码，判断"是否夹住" |
+| 记录 / 可靠性 | `demo_set_get_reliability_csv.py`、`demo_set_get_fist_reliability_csv.py`、`demo_100set_and_20tactile_reliability.py` | 批量测试 + CSV 结构 |
+| 触觉（本机无） | `demo_tactile_sensor*.py` 等 | 标准版无触觉，只作了解 |
 
-> 用法：先读 demo → 把关键片段搬进 `demos/demo1_grasp/` 或 `core_sdk/`，文件头标注来源，再补测试。
+## 3. 我们三个 Demo 的开源实现参考
 
-## 3. 可拉取的开源仓库
+### Demo 1：多形态物体抓取
 
-一键拉到本地 `references/`（**不入库**，`.gitignore` 已忽略）：
+| 仓库 | 地址 | 能借什么 | 许可证 |
+| :--- | :--- | :--- | :--- |
+| BODex | https://github.com/JYChen18/BODex | 灵巧手抓取的仿真-真机基准，含抓取位姿/评测流程 | NVIDIA 自定义（**引用前确认**） |
+| DexGraspBench | https://github.com/JYChen18/DexGraspBench | 抓取质量评测指标 | 无 LICENSE 文件（默认保留权利，只看思路） |
+| DexLearn | https://github.com/JYChen18/DexLearn | 配套训练/评估代码 | 无 LICENSE 文件（只看思路） |
+| ADG-Net | https://github.com/huikul/adgnet | RGB-D 抓取参数 + 触觉修正的 sim2real 流程 | 无 LICENSE 文件 |
+| Lightning Grasp | https://github.com/zhaohengyin/lightning-grasp | 快速抓取合成 | **CC BY-NC（禁止商用）** |
+| 官方 SDK | `demo_mix_ctrl_pos_torque.py` 等 | 夹持力与位置混合控制 | Mulan PSL v2 |
+
+> 我们的 Demo 1 是"固定手 + 桌面物体 + 位置控制"，**先用官方 demo 的手法和本仓库姿态库**；
+> BODex/DexGraspBench 主要用于之后做量化评测时参考指标，不急于接。
+
+### Demo 2：视觉 / AprilTag 引导抓取
+
+| 仓库 | 地址 | 能借什么 | 许可证 |
+| :--- | :--- | :--- | :--- |
+| apriltag_ros | https://github.com/AprilRobotics/apriltag_ros | ROS 2 下的 tag 检测节点写法 | BSD-2-Clause |
+| easy_handeye2 | https://github.com/marcoesposito1988/easy_handeye2 | 手眼标定流程（eye-in-hand/eye-to-hand） | LGPL-3.0（动态链接才可商用） |
+| VISP | https://github.com/lagadic/visp | eye-to-hand 视觉伺服示例 | 需确认 |
+| pupil-apriltags | https://github.com/pupil-labs/apriltags | 我们已用的 Python 检测库 | 需确认 |
+
+> 我们是"相机固定 + 桌面 tag"的简化场景，标定用 OpenCV 棋盘格即可；
+> easy_handeye2 留作以后上机械臂时参考。
+
+### Demo 3：手内转棱柱（暂停中）
+
+| 仓库 | 地址 | 能借什么 | 许可证 |
+| :--- | :--- | :--- | :--- |
+| IsaacGymEnvs（ShadowHand） | https://github.com/isaac-sim/IsaacGymEnvs | 手内旋转的标准 RL 环境与奖励设计 | 需确认（通常 BSD-3） |
+| ManiSkill | https://github.com/haosulab/ManiSkill | 手内操作任务与 GPU 并行仿真 | Apache-2.0 |
+| robosuite | https://github.com/ARISE-Initiative/robosuite | 操作仿真框架与控制器 | MIT |
+| dex-retargeting | https://github.com/dexsuite/dex-retargeting | 人手姿态→灵巧手关节角 | MIT |
+| LEAP Hand API | https://github.com/leap-hand/LEAP_Hand_API | 开源灵巧手控制/仿真结构 | **CC BY-NC（禁止商用）** |
+
+## 4. AgiBot 官方仓库全景（2026-12-11 核对）
+
+| 仓库 | 用途 | 对本项目 | 备注 |
+| :--- | :--- | :--- | :--- |
+| `agilink_omnihand_sdk` | C++/Python/ROS2 API | ✅ **已用**（脚本拉取） | 主 SDK |
+| `agilink_omnihand_description` | URDF/MJCF/STL | ✅ **已用**（整包入库） | 官方模型 |
+| `agilink_omnihand_toolbox` | HMI、数据采集、固件升级 | 🟡 **计划** | 调试与采数据很有用 |
+| `agilink_omnihand_firmware` | 2025/3 固件 | ⚪ 备用 | 升级时才用 |
+| `agilink_omnihand_pro_description` / `pro_firmware` | Pro 2025（O12） | ⚪ 以后 | 换手/加购再评估 |
+| `agilink_omnihand_3_lite_s_description` / `3_lite_firmware` | Lite S/M | ⚪ 以后 | 换手再评估 |
+| `agilink_omniglove_sdk` / `omniglove_toolbox` | 数据手套、遥操作 | ⚪ 以后 | 做示教/模仿学习时可能用 |
+| `genie_sim` / `genie_sim_robot_model` | 官方仿真平台 | ⚪ 以后 | Demo 3 若 MuJoCo 不够可评估 |
+| `IsaacCapture` | 遥操作/第一视角数据采集 | ⚪ 以后 | 数据采集阶段看 |
+| `agibot_agentsdk_sample_code` | Agent SDK 示例 | ⚪ 以后 | 上层应用时才用 |
+| `aimrt_mujoco_sim_a3`、`A3-*`、`agibot_x1_*` | 人形机器人 | ⛔ 无关 | 别混进来 |
+
+## 5. 一键拉取
 
 ```bash
-./scripts/fetch_references.sh          # 全部
-./scripts/fetch_references.sh leap     # 只拉某个
+./scripts/fetch_references.sh base      # menagerie + dex-retargeting + leap
+./scripts/fetch_references.sh grasp     # BODex + DexGraspBench + DexLearn + adgnet + lightning
+./scripts/fetch_references.sh vision    # easy_handeye2 + apriltag_ros
+./scripts/fetch_references.sh sim       # IsaacGymEnvs + ManiSkill + robosuite
+./scripts/fetch_references.sh all       # 全部（体积较大，按需）
 ```
 
-| 仓库 | 地址 | 用在哪 | 备注 |
-| :--- | :--- | :--- | :--- |
-| MuJoCo Menagerie | https://github.com/google-deepmind/mujoco_menagerie | MJCF 组织、场景搭建参考 | 模型多，别整包拷 |
-| dex-retargeting | https://github.com/dexsuite/dex-retargeting | 人手→灵巧手关节重定向 | Demo 3 启动后再用 |
-| LEAP Hand API | https://github.com/leap-hand/LEAP_Hand_API | 开源灵巧手控制/仿真结构 | 手内操作思路参考 |
-| robosuite | https://github.com/ARISE-Initiative/robosuite | 操作任务仿真框架 | Demo 3 备选 |
-| ManiSkill | https://github.com/haosulab/ManiSkill | GPU 并行仿真 | Demo 3 备选 |
-| IsaacLab | https://github.com/isaac-sim/IsaacLab | 大规模 RL 训练 | 很重，按需 |
+都拉到 `references/`，**不入库**（`.gitignore` 已忽略）。这些仓库只用于阅读/借鉴，
+真要拷代码片段，按第 1 节规则标出处并确认许可证。
 
-> 这些仓库**不随项目分发**，只用来看/借思路；真要拷代码片段，按第 1 节规则标出处并确认许可证。
+## 6. 官方资料与模型
 
-## 4. 官方资料与模型
+产品手册、SDK 文档、URDF/MJCF 模型：见 [official.md](official.md)。
+模型快照：`assets/omnihand_description/`（只读，升级走目录内 `UPSTREAM.md`）。
 
-- 产品手册、SDK 文档、URDF/MJCF 模型：见 [official.md](official.md)。
-- 模型快照（已入库）：`assets/omnihand_description/`，只读，升级走目录内 `UPSTREAM.md`。
+## 7. 复用情况自查
 
-## 5. 当前复用情况自查
-
-- [x] `core_sdk/limits.py` 的限位表来自官方 API 文档，未自己猜
-- [x] `scripts/check_hardware.py` 参考官方 `demo_get_hardware_info.py` 的字段
-- [x] `sim/load_model.py` 直接用官方 MJCF，不重建模型
-- [x] `demos/demo1_grasp` 的姿态/限速借用 SDK demo 的控制方式
-- [ ] Demo 1 加夹持力时，复用 `demo_mix_ctrl_pos_torque.py`（未开始）
-- [ ] Demo 3 启动时，先评估 dex-retargeting / LEAP 可复用部分（暂停中）
+- [x] 限位表来自官方 API 文档，未自己猜
+- [x] `check_hardware.py` 参考官方 `demo_get_hardware_info.py`
+- [x] `sim/load_model.py` 直接用官方 MJCF
+- [x] Demo 1 姿态/限速借用 SDK demo 的控制方式
+- [ ] Demo 1 加夹持力时复用 `demo_mix_ctrl_pos_torque.py`（未开始）
+- [ ] Demo 2 标定参考 easy_handeye2 的流程（暂停中）
+- [ ] Demo 3 启动前评估 IsaacGymEnvs / ManiSkill（暂停中）

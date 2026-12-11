@@ -17,6 +17,7 @@
 | 19:27–19:33 | 范围收紧到 Demo 1、环境体检、数据分析、CI 检查 | `3d11c02` |
 | 19:33–19:41 | 分支保护启用并验证、ruff 接入 | `598fb5c` |
 | 19:41–19:46 | 开源复用机制、Demo 1 深度扫描 | `d187e10` |
+| 19:47–19:52 | 日志合并规范、官方仓库与 Demo 开源实现排查 | `afa7c82` + 本批 |
 
 ## 1. 18:54–18:57 仓库体检与首次推送
 
@@ -88,6 +89,18 @@ python3 sim/urdf_check.py    # 左右手限位一致
 - 限速 2.0 rad/s 是推算值，姿态库与扫描流程都没上过真机。
 - Demo 2/3 暂停，代码保留但不维护。
 - `main` 受保护，本批改动在 `dev/lead` 分支等 PR 合并。
+
+## 8. 19:47–19:52 官方仓库全景与 Demo 开源实现
+
+- **日志规范修正**：一天一篇、按时间分节；5 篇合并为本文，Obsidian 同步清理。
+- **官方仓库排查**（AgiBotTech 组织，2026-12-11）：除已在用的 SDK / description 外，梳理出
+  toolbox（HMI/数据采集/固件）、firmware、Pro/Lite 的 description+firmware、omniglove（数据手套/遥操作）、
+  genie_sim（官方仿真）、IsaacCapture（遥操作数据）、AgentSDK 示例；人形机器人相关标记为无关。
+- **Demo 开源实现排查**：
+  - Demo 1：BODex / DexGraspBench / DexLearn / ADG-Net / Lightning Grasp（后两者与 BODex 许可需确认，Lightning 为 CC BY-NC）
+  - Demo 2：apriltag_ros（BSD-2）、easy_handeye2（LGPL-3.0）、VISP
+  - Demo 3：IsaacGymEnvs（ShadowHand）、ManiSkill（Apache-2.0）、robosuite（MIT）、dex-retargeting（MIT）、LEAP（CC BY-NC）
+- `scripts/fetch_references.sh` 改为分组拉取（base / grasp / vision / sim / all），仍不入库。
 
 ## 下一步（12.14 环境日）
 

@@ -72,7 +72,8 @@ pytest
 - `scripts/`：环境初始化、CAN 拉起、上机自检、张开五指
 - `tests/`：纯逻辑单测（67 项，不需要真机，CI 自动跑）
 - `sim/`：MuJoCo 目录——`load_model.py`（加载/静态检查/可视化）、`urdf_check.py`（限位校验）、`JOINT_MAPPING.md`（映射表模板）
-- `demos/`：Demo 1 抓握姿态库与脚本、Demo 2 视觉链路（检测/选姿/标定），Demo 3/4 说明
+- `demos/`：Demo 1 抓握/扫描脚本、Demo 2 视觉链路（暂停）、Demo 3/4 说明
+- `references/`：按需拉取的开源参考仓库（`scripts/fetch_references.sh`，不入库）
 - `cad/`：桌面三姿态快拆底座与支架 CAD
 - `docs/`：Git 分支规范与每日交接打卡模板
 - `assets/omnihand_description/`：官方 URDF / xacro / **MuJoCo 模型** / STL 网格快照（Apache-2.0，可离线用）
@@ -82,12 +83,14 @@ pytest
 ## 文档入口
 - [docs/README.md](docs/README.md)：总导航 + 本周待办
 - [docs/onboarding.md](docs/onboarding.md)：新人从零装环境（WSL / VS Code / DSH / Obsidian / Git / CAN）
-- [docs/official.md](docs/official.md)：官方手册、SDK 文档、模型资产、可借鉴的开源仓库
+- [docs/official.md](docs/official.md)：官方手册、SDK 文档、模型资产
+- [docs/open_source.md](docs/open_source.md)：**复用指南**（官方 demo 索引、可拉取仓库、防重复造轮子规则）
 - [docs/demos.md](docs/demos.md)：Demo 1–4 讲解、排期与两人分工
 - [docs/readiness.md](docs/readiness.md)：上机就绪清单（硬件/环境/协作/安全）
 - [docs/worklogs/](docs/worklogs/README.md)：工作日志规范与每日记录（`./scripts/sync_obsidian.sh` 同步到 Obsidian）
 - [docs/todos/](docs/todos/)：每人一份待办（负责人 / 高源 / 冯连鹏），避免同文件冲突
 - [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)：分支、PR 与冲突处理
+- [AGENTS.md](AGENTS.md)：项目约定（范围、复用优先、安全红线、提交检查）
 
 ## 运动控制说明
 `SafeOmniHand.move_to()` 是**闭环限速**：每个控制周期读回当前角度，按

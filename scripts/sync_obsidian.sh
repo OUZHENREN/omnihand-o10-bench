@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# 把仓库里的日志与规划同步到 Obsidian 库（H: 是云盘挂载，rsync 的临时文件/属主语义不支持，改用 cp）。
+# 把工作日志和几份规划文档同步到 Obsidian 库（轻量版）。
+# 注意：Obsidian 不能直接打开 WSL 的 \\wsl.localhost 路径（UNC 无法监视，会报 EISDIR），
+# 所以只把日志/规划镜像到 Windows 云盘 vault；仓库文档请直接用 VS Code 看。
 # 用法：./scripts/sync_obsidian.sh [目标目录]
 set -euo pipefail
 
@@ -15,7 +17,6 @@ fi
 mkdir -p "${VAULT}/工作日志" "${VAULT}/规划"
 
 echo "[1/3] 工作日志 → ${VAULT}/工作日志/"
-# 只覆盖同名文件，不删除库里你自己写的笔记
 (
     cd "${REPO_ROOT}/docs/worklogs"
     find . -type f -name '*.md' -print0 | while IFS= read -r -d '' src; do
@@ -23,7 +24,6 @@ echo "[1/3] 工作日志 → ${VAULT}/工作日志/"
         dest="${VAULT}/工作日志/${rel}"
         mkdir -p "$(dirname "${dest}")"
         cp -f "${src}" "${dest}"
-        echo "   + ${rel}"
     done
 )
 
@@ -35,24 +35,24 @@ cp -f "${REPO_ROOT}/docs/todos/lead.md"   "${VAULT}/规划/负责人待办.md"
 
 echo "[3/3] 生成索引 → ${VAULT}/00_索引.md"
 cat > "${VAULT}/00_索引.md" <<'EOF'
-# omnihand-o10-bench 项目索引
+# omnihand-o10-bench 项目日志
 
-> 本目录由仓库 `scripts/sync_obsidian.sh` 同步，**以仓库为准**。
-> 手写笔记请另起文件名放在 `工作日志/` 或 `规划/` 下，同步只覆盖同名文件。
+> 由仓库 `scripts/sync_obsidian.sh` 同步，以仓库为准。
+> 仓库里的文档（README、docs/*.md）请直接用 VS Code 打开看，不往这里搬。
 
 ## 工作日志
-- 目录：`工作日志/YYYY-MM/日期_类型_主题.md`
+- `工作日志/YYYY-MM/日期_WORKLOG_主题.md`
 
 ## 规划
-- [[项目排期与Demo分工]]
-- [[上机就绪清单]]
-- [[Git协作规范]]
-- [[负责人待办]]
+- [项目排期与Demo分工](规划/项目排期与Demo分工.md)
+- [上机就绪清单](规划/上机就绪清单.md)
+- [Git协作规范](规划/Git协作规范.md)
+- [负责人待办](规划/负责人待办.md)
 
 ## 常用命令
 ```bash
 cd ~/omnihand-o10-bench
-./scripts/sync_obsidian.sh         # 重新同步到本库
+./scripts/sync_obsidian.sh         # 重新同步
 python3 scripts/check_hardware.py  # 上机只读自检
 ```
 EOF

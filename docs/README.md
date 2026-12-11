@@ -28,14 +28,14 @@
 **只改自己的那份**；`README.md`、`docs/README.md`、`docs/demos.md` 由负责人统一改。
 分支与冲突处理见 [GIT_WORKFLOW.md](GIT_WORKFLOW.md)。
 
-## 同步到 Obsidian
+## 同步到 Obsidian（可选）
 
 ```bash
 ./scripts/sync_obsidian.sh
 ```
 
-日志 → `工作日志/`，排期/就绪清单/Git 规范/负责人待办 → `规划/`。
-默认目标是 `H:\我的云端硬盘\Obsidian_Vault\...\06_omnihand灵巧手开发`，也可传参指定。
+只同步 **工作日志** 和 **4 份规划文档** 到 `H:\\...\\06_omnihand灵巧手开发`。
+仓库文档请直接用 VS Code 看（`Ctrl+Shift+V` 预览），不要往 Obsidian 里搬。
 
 ## 三条硬规则
 

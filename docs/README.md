@@ -10,8 +10,9 @@
 | 0 | [新人入门](onboarding.md) | 第一次上手：装 WSL、VS Code、DSH、Obsidian，跑通环境 |
 | 1 | [官方资料与模型](official.md) | 查手册、SDK 文档、URDF/MuJoCo 模型、可借鉴的开源仓库 |
 | 2 | [Demo 讲解与分工](demos.md) | 知道自己这周做什么、交付什么、怎么验收 |
-| 3 | [工作日志规范](worklogs/README.md) | 每天收工前 5 分钟写一条 |
-| 4 | [根目录 README](../README.md) | 安全红线与快速上手命令 |
+| 3 | [上机就绪清单](readiness.md) | 正式开机前逐项勾 |
+| 4 | [工作日志规范](worklogs/README.md) | 每天收工前 5 分钟写一条 |
+| 5 | [根目录 README](../README.md) | 安全红线与快速上手命令 |
 
 ## 待办：每人一份，避免冲突
 
@@ -25,6 +26,15 @@
 
 **只改自己的那份**；`README.md`、`docs/README.md`、`docs/demos.md` 由负责人统一改。
 分支与冲突处理见 [GIT_WORKFLOW.md](GIT_WORKFLOW.md)。
+
+## 同步到 Obsidian
+
+```bash
+./scripts/sync_obsidian.sh
+```
+
+日志 → `工作日志/`，排期/就绪清单/Git 规范/负责人待办 → `规划/`。
+默认目标是 `H:\我的云端硬盘\Obsidian_Vault\...\06_omnihand灵巧手开发`，也可传参指定。
 
 ## 三条硬规则
 

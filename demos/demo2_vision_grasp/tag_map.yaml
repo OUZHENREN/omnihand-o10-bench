@@ -1,0 +1,19 @@
+# AprilTag -> 物体/姿态 映射
+# 标定后按你实际贴的 tag 修改；pose 对应 demos/demo1_grasp/poses.py 里的名字。
+# 建议：tag 边长 30-50 mm，36h11 家族，打印后贴平，避免反光。
+
+default_pose: pinch
+
+tags:
+  0:
+    object: 海绵块
+    pose: power
+  1:
+    object: 纸杯
+    pose: pinch
+  2:
+    object: 矿泉水瓶
+    pose: power
+  3:
+    object: 积木
+    pose: pinch

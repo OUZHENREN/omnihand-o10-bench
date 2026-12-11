@@ -67,9 +67,9 @@ pytest
   - `hardware.py`：只读探测（机型、触觉传感器）
   - `urdf.py`：URDF 解析与限位对照
 - `scripts/`：环境初始化、CAN 拉起、上机自检、张开五指
-- `tests/`：安全逻辑单测（不需要真机，CI 自动跑）
-- `sim/`：MuJoCo 仿真目录，目前提供 URDF 关节表/限位一致性校验
-- `demos/`：Demo 1–4 说明与实现（代码待补）
+- `tests/`：纯逻辑单测（67 项，不需要真机，CI 自动跑）
+- `sim/`：MuJoCo 目录——`load_model.py`（加载/静态检查/可视化）、`urdf_check.py`（限位校验）、`JOINT_MAPPING.md`（映射表模板）
+- `demos/`：Demo 1 抓握姿态库与脚本、Demo 2 视觉链路（检测/选姿/标定），Demo 3/4 说明
 - `cad/`：桌面三姿态快拆底座与支架 CAD
 - `docs/`：Git 分支规范与每日交接打卡模板
 - `assets/omnihand_description/`：官方 URDF / xacro / **MuJoCo 模型** / STL 网格快照（Apache-2.0，可离线用）
@@ -81,7 +81,8 @@ pytest
 - [docs/onboarding.md](docs/onboarding.md)：新人从零装环境（WSL / VS Code / DSH / Obsidian / Git / CAN）
 - [docs/official.md](docs/official.md)：官方手册、SDK 文档、模型资产、可借鉴的开源仓库
 - [docs/demos.md](docs/demos.md)：Demo 1–4 讲解、排期与两人分工
-- [docs/worklogs/](docs/worklogs/README.md)：工作日志规范与每日记录
+- [docs/readiness.md](docs/readiness.md)：上机就绪清单（硬件/环境/协作/安全）
+- [docs/worklogs/](docs/worklogs/README.md)：工作日志规范与每日记录（`./scripts/sync_obsidian.sh` 同步到 Obsidian）
 - [docs/todos/](docs/todos/)：每人一份待办（负责人 / 高源 / 冯连鹏），避免同文件冲突
 - [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)：分支、PR 与冲突处理
 

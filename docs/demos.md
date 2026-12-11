@@ -82,7 +82,7 @@
 
 ### 2.3 交付物
 
-- 相机内参文件 `demos/demo2_vision/calib/camera.yaml`
+- 相机内参文件 `demos/demo2_vision_grasp/calib/camera.yaml`
 - 识别→抓取主脚本、tag-物体映射表
 - 20 次连续测试记录 + 失败原因分类
 

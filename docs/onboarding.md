@@ -243,20 +243,15 @@ WSL2 会自动把 localhost 转发到 Windows，不用配置。
 
 打开任意 `.md` 文件，按 `Ctrl+Shift+V` 右侧预览；`Ctrl+K V` 可以左右分屏。
 
-### 方式二：Obsidian（推荐做知识库）
+### 方式二：Obsidian（只看日志和规划）
 
-1. Windows 下载安装：https://obsidian.md/
-2. 打开 Obsidian → **打开本地仓库（Open folder as vault）**。
-3. 路径填（把 `<用户名>` 换成你的 WSL 用户名）：
+Obsidian **不能直接打开 WSL 的 `\\wsl.localhost\...` 路径**（监视不了 UNC，会报 `EISDIR`）。
+所以分工是：
 
-```text
-\\wsl.localhost\Ubuntu-24.04\home\<用户名>\omnihand-o10-bench\docs
-```
-
-4. 这样左边目录树就是我们的文档，改动会实时同步（文件本体还在 WSL 里，不会变成两份）。
-
-> 小技巧：Obsidian 设置里打开 "Readable line length" 和 "Show line numbers"，看长文档更舒服。
-> 如果 `\\wsl.localhost` 打不开，先用 `\\wsl$` 试试，或者在 Ubuntu 里执行 `explorer.exe .` 直接弹出资源管理器。
+- **仓库文档**（README、`docs/*.md`）：直接用 VS Code 打开，`Ctrl+Shift+V` 预览，不折腾。
+- **日志汇总**：在 WSL 里跑 `./scripts/sync_obsidian.sh`，再用 Obsidian 打开
+  `H:\我的云端硬盘\Obsidian_Vault\OY\Do be do be do\04-课题与项目\06_omnihand灵巧手开发`
+  （脚本只同步工作日志和 4 份规划）。
 
 ### 方式三：GitHub 网页
 

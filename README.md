@@ -1,6 +1,7 @@
 # omnihand-o10-bench
 
-智元 **OmniHand 2025（O10）右手**桌面固定工位专项仓库（2026-12-11 ~ 2027-01-11）。
+智元 **OmniHand 2025（O10）右手**桌面固定工位专项仓库。
+**正式工作 2026-12-14（周一）开始**，项目周期 2026-12-11 ~ 2027-01-11（12.11–12.13 为环境准备期）。
 
 ## 机型与边界
 - **实物**：OmniHand 2025（O10），**右手**，**标准（非触觉）版**；10 主动 + 6 被动自由度，24V DC。
@@ -23,19 +24,19 @@
 4. 首次上机：稳压电源锁 **24.0 V / 1.50 A** 限流，底座固定，手部无人。
 5. `hand_type` 非法直接报错，**不自动猜左右手**（猜错等于按反向关节定义驱动真机）。
 
-## 排班与分工（只记角色，不记姓名）
-| 角色 | 真机时段 | 主责模块 |
-| :--- | :--- | :--- |
-| 负责人 | 联合验收 | `main` 分支合并、安全红线、周验收 |
-| 主力 A | 上午 `09:00–13:00` | 硬件链路、桌面底座 CAD/打印、Demo 1 & Demo 2 |
-| 主力 B | 下午 `14:00–18:00` | MuJoCo 仿真对齐、手内操作、Demo 3 |
-| 机动备选 | 按需协助 | 文档/FAQ、测试道具准备、第 5 周陌生人复现验收 |
+## 排班与分工（详见 [docs/demos.md](docs/demos.md)）
+| 成员 | 真机时段 | 主责模块 | 设备 |
+| :--- | :--- | :--- | :--- |
+| 负责人 | 联合验收 | 统筹排期、安全红线、代码评审、`main` 合并、难题支持 | — |
+| 高源 | 上午 `09:00–13:00` | 硬件链路、桌面底座 CAD/打印、Demo 1 & Demo 2 | RTX 3060 Laptop（6 GB） |
+| 冯连鹏 | 下午 `14:00–18:00` | MuJoCo 仿真对齐、关节映射、Demo 3 | RTX 5060 Laptop（8 GB） |
 
-> 人员到岗情况还在变，仓库只记角色不记姓名，换人不改文档。
+> 第三名成员未定，暂不排班；文档、道具与第 5 周陌生人复现验收由负责人兜底。
 
 ## 快速上手（Ubuntu 24.04，两台笔记本统一执行）
 ```bash
-# 1. 一键初始化：系统依赖 + .venv + 安装本包 + 拉取官方 SDK/URDF 到 third_party/
+# 1. 一键初始化：系统依赖 + .venv + 安装本包 + 拉取官方 SDK 到 third_party/
+#    （官方 URDF / MJCF / STL 已随仓库放在 assets/，无需再拉）
 ./scripts/setup_env.sh
 source .venv/bin/activate
 
@@ -71,7 +72,18 @@ pytest
 - `demos/`：Demo 1–4 说明与实现（代码待补）
 - `cad/`：桌面三姿态快拆底座与支架 CAD
 - `docs/`：Git 分支规范与每日交接打卡模板
-- `third_party/`：官方 `agilink_omnihand_sdk` 与 `agilink_omnihand_description`（已加入 `.gitignore`，不入库）
+- `assets/omnihand_description/`：官方 URDF / xacro / **MuJoCo 模型** / STL 网格快照（Apache-2.0，可离线用）
+- `third_party/`：官方 `agilink_omnihand_sdk`（由脚本拉取，已加入 `.gitignore`，不入库）
+- `docs/`：文档入口，见下
+
+## 文档入口
+- [docs/README.md](docs/README.md)：总导航 + 本周待办
+- [docs/onboarding.md](docs/onboarding.md)：新人从零装环境（WSL / VS Code / DSH / Obsidian / Git / CAN）
+- [docs/official.md](docs/official.md)：官方手册、SDK 文档、模型资产、可借鉴的开源仓库
+- [docs/demos.md](docs/demos.md)：Demo 1–4 讲解、排期与两人分工
+- [docs/worklogs/](docs/worklogs/README.md)：工作日志规范与每日记录
+- [docs/todos/](docs/todos/)：每人一份待办（负责人 / 高源 / 冯连鹏），避免同文件冲突
+- [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)：分支、PR 与冲突处理
 
 ## 运动控制说明
 `SafeOmniHand.move_to()` 是**闭环限速**：每个控制周期读回当前角度，按
@@ -95,5 +107,5 @@ pytest
 CI 见 `.github/workflows/ci.yml`：Python 3.10 / 3.12 跑纯逻辑单测 + 脚本语法检查，不接硬件。
 
 ## 已知限制
-- `demos/`、`cad/` 仍以说明为主，最小可跑通路在逐步补；`sim/` 目前只有 URDF 校验，MuJoCo 模型加载待主力 B 落地。
+- `demos/`、`cad/` 仍以说明为主；`sim/` 目前只有 URDF 校验，MuJoCo 模型加载由冯连鹏落地（模型已在 `assets/`）。
 - 标准版无触觉，Demo 2/3 的接触反馈只能靠视觉与电流/位置间接判断，方案上需提前考虑。

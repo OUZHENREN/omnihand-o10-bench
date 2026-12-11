@@ -18,23 +18,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core_sdk.limits import joints_for, normalize_side
 from core_sdk.urdf import compare_active_limits, parse_urdf_joints
 
-DEFAULT_URDF = Path("third_party/agilink_omnihand_description/urdf/omnihand_right.urdf")
+ASSET_URDF_DIR = Path("assets/omnihand_description/urdf")
+LEGACY_URDF_DIR = Path("third_party/agilink_omnihand_description/urdf")
+
+
+def _default_urdf(side: str) -> Path:
+    name = f"omnihand_{side.lower()}.urdf"
+    for base in (ASSET_URDF_DIR, LEGACY_URDF_DIR):
+        candidate = base / name
+        if candidate.exists():
+            return candidate
+    return ASSET_URDF_DIR / name
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="O10 URDF 关节表 <-> 真机限位表 校验")
-    parser.add_argument("--urdf", default=None, help="URDF 路径，默认 third_party 下的右手模型")
+    parser.add_argument("--urdf", default=None, help="URDF 路径，默认使用 assets/ 下的对应手模型")
     parser.add_argument("--side", default=None, choices=["RIGHT", "LEFT"], help="手型，默认从配置读取")
     parser.add_argument("--config", default="config/o10_config.yaml", help="配置文件路径")
     parser.add_argument("--tolerance", type=float, default=0.02, help="允许的限位偏差（rad）")
     args = parser.parse_args()
 
     side = normalize_side(args.side) if args.side else _side_from_config(args.config)
-    urdf_path = Path(args.urdf) if args.urdf else DEFAULT_URDF
+    urdf_path = Path(args.urdf) if args.urdf else _default_urdf(side)
 
     if not urdf_path.exists():
         print(f"❌ 找不到 URDF：{urdf_path}", file=sys.stderr)
-        print("   请先运行 ./scripts/setup_env.sh 拉取官方 description 仓库。", file=sys.stderr)
+        print("   官方模型应随仓库位于 assets/omnihand_description/，请检查是否被误删。", file=sys.stderr)
         return 1
 
     joints = parse_urdf_joints(urdf_path)

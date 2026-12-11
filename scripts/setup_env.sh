@@ -20,18 +20,12 @@ source .venv/bin/activate
 python3 -m pip install --upgrade pip
 pip install -r requirements.txt
 
-echo "[3/4] 拉取智元官方 SDK 与 URDF 模型到 third_party/..."
+echo "[3/4] 拉取智元官方 SDK 到 third_party/（URDF/MJCF/STL 已随仓库放在 assets/）"
 mkdir -p third_party
 if [ ! -d "third_party/agilink_omnihand_sdk" ]; then
     git clone https://github.com/AgibotTech/agilink_omnihand_sdk.git third_party/agilink_omnihand_sdk
 else
     echo "   third_party/agilink_omnihand_sdk 已存在，跳过克隆。"
-fi
-
-if [ ! -d "third_party/agilink_omnihand_description" ]; then
-    git clone https://github.com/AgibotTech/agilink_omnihand_description.git third_party/agilink_omnihand_description
-else
-    echo "   third_party/agilink_omnihand_description 已存在，跳过克隆。"
 fi
 
 echo "[4/4] 基础环境就绪！"
@@ -41,3 +35,4 @@ echo "  2) 参照 third_party/agilink_omnihand_sdk/README_zh_cn.md 安装 omniha
 echo "  3) 插上 CAN-FD 模块后：./scripts/bringup_can.sh"
 echo "  4) 只读自检：python3 scripts/check_hardware.py（会打印触觉传感器数量）"
 echo "  5) 无硬件单测：pytest"
+echo "  6) 模型校验：python3 sim/urdf_check.py"

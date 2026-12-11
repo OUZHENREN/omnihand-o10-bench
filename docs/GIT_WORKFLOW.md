@@ -1,20 +1,107 @@
-# Git 分支规范与每日交接打卡
+# Git 分支、协作与交接规范
 
-## 分支规则
-- `main`：受保护主分支，**禁止任何人直接 push**，仅由负责人在每周验收通过后通过 PR 合并。
-- 个人开发分支（按角色固定，人员变动不用改分支名）：
-  - `dev/primary-a`
-  - `dev/primary-b`
-  - `dev/backup`
+> 三个人都要往同一个仓库上传，靠"分支 + PR"隔离，靠"文件拆分"避免打架。
+> 更新：2026-12-11。
 
-## 代码上真机准入制
-1. 新动作或新控制逻辑必须先在 `sim/`（MuJoCo）验证无自碰撞与反向限位问题；
-   上真机前跑 `python3 sim/urdf_check.py`，确认官方 URDF 与真机限位表一致。
-2. 真机控制必须经由 `core_sdk.safety_guard.SafeOmniHand` 下发指令，禁止绕过安全封装直接发极限位置。
-3. 首次真机运行前：`python3 scripts/check_hardware.py` 只读自检通过，稳压电源硬件限流锁在 `1.50 A`。
+## 1. 分支规则
 
-## 每日离场交接打卡模板（13:00 / 18:00）
-离场前依次完成：运行 `python3 scripts/open_pose.py` → 按稳压电源 `ON/OFF` 断电 → 拔下己方电脑端 USB 延长线 → `git push` → 群内发送：
-```text
-[交接打卡] 人员 / 时段 / 硬件状态（正常/异常） / 今日最新 Commit / 明日阻塞点
+| 分支 | 谁用 | 规则 |
+| :--- | :--- | :--- |
+| `main` | 所有人只读 | **受保护，禁止直接 push**，只能通过 PR 合并 |
+| `dev/gaoyuan` | 高源 | 日常开发都在这条分支上 |
+| `dev/fenglianpeng` | 冯连鹏 | 同上 |
+| `dev/lead` | 负责人 | 改文档/收尾，走 PR |
+
+负责人要做的事（GitHub 仓库 Settings → Branches）：
+- 给 `main` 加保护：`Require a pull request before merging`，建议再勾 `Require approvals`（1 人）。
+
+## 2. 为什么分支能避免"互相覆盖"
+
+分支把每个人的改动隔离在各自的时间线上，合并时 Git 会逐行对比：
+
+- **改了不同文件** → 自动合并，零冲突。
+- **改了同一文件的不同位置** → 一般也能自动合并。
+- **改了同一文件的同一行** → 会冲突，需要人工解决（见第 4 节）。
+
+所以"分支"解决的是**覆盖**问题，但**管不住共用文件的高频修改**。我们的约定：
+
+| 文件 | 谁能改 |
+| :--- | :--- |
+| `docs/todos/gaoyuan.md` | 只有高源 |
+| `docs/todos/fenglianpeng.md` | 只有冯连鹏 |
+| `docs/todos/lead.md` | 只有负责人 |
+| `README.md`、`docs/README.md`、`docs/demos.md` | 默认只有负责人改；别人要改先提 PR 说明 |
+| `docs/worklogs/2026-12/xxx.md` | 每人写自己的文件，文件名带日期+主题，天然不撞 |
+| `core_sdk/` | 改之前先在群里说一声，改完找负责人评审 |
+| `config/o10_config.yaml` 的安全参数 | 只有负责人能改 |
+
+**千万不要**在 TODO 里和另一个人同时改同一行——这就是我们拆成三份 `docs/todos/*.md` 的原因。
+
+## 3. 每天的流程
+
+```bash
+# 0. 开工前先把主干拉下来
+git checkout dev/gaoyuan
+git pull --rebase origin main
+
+# 1. 改代码 / 写文档，小步提交
+git add -A
+git commit -m "feat(demo1): 海绵块抓取参数初版"
+git push
+
+# 2. 收工前再 rebase 一次，避免第二天冲突变大
+git pull --rebase origin main
+git push
 ```
+
+## 4. 冲突了怎么办（新手版）
+
+```bash
+git pull --rebase origin main
+# 编辑器里会看到 <<<<<<< ======= >>>>>>>，保留你要的内容，删掉标记
+git add <冲突文件>
+git rebase --continue
+git push
+```
+
+搞乱了不要慌：
+
+```bash
+git rebase --abort        # 回到 rebase 之前，什么都没丢
+```
+
+还不行就把终端截图发群里，别自己硬删 `.git`。
+
+## 5. PR 流程（合并到 main）
+
+1. 分支推上去后，GitHub 页面会提示 **Compare & pull request**。
+2. base 选 `main`，写清楚：改了什么、怎么验证的、有没有跑 `pytest`。
+3. 负责人 review（看 diff + 本地跑测试）。
+4. 用 **Squash and merge** 合并，保持 main 历史干净。
+5. 本地切回 main 并更新：
+
+```bash
+git checkout main
+git pull
+```
+
+## 6. 上真机准入制
+
+1. 新动作先在 `sim/`（MuJoCo）验证无自碰撞与反向限位；
+2. 上真机前跑 `python3 sim/urdf_check.py`，确认官方 URDF 与真机限位一致；
+3. 真机控制必须经 `core_sdk.safety_guard.SafeOmniHand` 下发，禁止绕过安全封装；
+4. 首次真机运行前：`python3 scripts/check_hardware.py` 通过，电源限流锁 `1.50 A`。
+
+## 7. 每日离场交接（13:00 / 18:00）
+
+`python3 scripts/open_pose.py` → 关电源 → 拔 USB → `git push` → 群里发：
+
+```text
+[交接打卡] 人员 / 时段 / 硬件状态（正常/异常） / 今日 commit / 明日阻塞点
+```
+
+## 8. 禁止事项
+
+- 禁止 `git push -f` 到 `main` 或别人的分支。
+- 禁止提交 `.venv/`、密钥、API Key、大文件原始数据（放 `data/raw/`，已忽略）。
+- 禁止直接改 `assets/`（官方模型快照，要升级按 `UPSTREAM.md` 流程）。

@@ -20,7 +20,9 @@
 ```bash
 python3 sim/load_model.py            # 打印 nq/nv/nu 与关节表（需要 pip install mujoco）
 python3 sim/load_model.py --static   # 只用 XML 解析，不装 MuJoCo 也能跑
-python3 sim/load_model.py --viewer   # 打开可视化窗口（WSLg 下可用）
+python3 sim/load_model.py --viewer   # 打开可视化窗口（WSLg 下可用，默认 1.0x 实时）
+python3 sim/load_model.py --viewer --speed 2   # 2 倍速
+python3 sim/load_model.py --viewer --speed 0   # 逐帧单步（旧行为，看起来像慢动作）
 ```
 
 注意：官方 `omnihand_right.xml` 里 `<include file="omnihand_asset.xml"/>` 被注释掉了，

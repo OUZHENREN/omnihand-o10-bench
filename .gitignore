@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Official third-party repos (cloned locally via scripts/setup_env.sh)
+third_party/*
+!third_party/README.md
+
+# Build & C++
+build/
+install/
+log/
+*.so
+*.o
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+
+# Logs & runtime bags
+logs/
+*.bag
+*.db3
+*.csv
+*.mp4
+*.avi

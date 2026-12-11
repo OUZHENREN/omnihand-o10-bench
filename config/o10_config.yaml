@@ -1,0 +1,12 @@
+# OmniHand 2025 (O10) 桌面工位默认配置
+# 到货开箱确认左右手后，请核对 hand_type（LEFT 或 RIGHT）
+
+hand_type: RIGHT          # LEFT / RIGHT
+hand_device_id: 1         # 工厂默认设备 ID 为 1
+can_interface: can0       # Linux SocketCAN 接口名
+can_bitrate: 1000000      # 仲裁域波特率 1 Mbps
+can_dbitrate: 5000000     # 数据域波特率 5 Mbps (CAN-FD)
+
+safety:
+  max_step_rad: 0.15      # 单次下发允许的最大单关节角度变化量（弧度）
+  control_hz: 50          # 控制循环推荐频率（伺服模式要求 >= 50 Hz）

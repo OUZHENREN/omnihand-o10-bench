@@ -1,34 +1,57 @@
 """OmniHand 2025 (O10) 安全封装层。
 
-提供：
-1. 配置文件加载与 SocketCAN 初始化；
-2. 单步角度增量限幅（防止代码写反或突变瞬间大力撞击）；
-3. 优雅回零（用于每日离场断电前）。
+这一层只做三件事，但每件都必须可靠：
 
-注意（来自官方 O10 Python API 文档）：
-- 不可同时混用 current threshold control 与 MixControl。
+1. **限位**：目标角先按左右手各自的机械限位裁剪（``limits.py``），越界一律告警；
+2. **限速**：每次下发的单关节增量不超过「官方速度限制 × 控制周期」，同时受
+   ``max_step_rad`` 兜底，避免一步跳到极限位置；
+3. **可控收尾**：``open_pose()`` 平滑张开五指，供每日离场断电前使用。
+
+约定：
+- 任何真机动作都必须经由本封装，禁止直接操作底层 ``omnihand`` 对象（``raw`` 仅用于只读探测）。
+- ``hand_type`` 非法时直接抛错，绝不静默回退——左右手限位符号相反，猜错等于反向驱动。
 """
 
 from __future__ import annotations
 
+import math
 import time
+import warnings
 from pathlib import Path
-from typing import List
+from typing import Callable, List, Sequence
 
 import yaml
 
-try:
+from .limits import (
+    NUM_ACTIVE_JOINTS,
+    JointSpec,
+    clamp_to_limits,
+    joints_for,
+    normalize_side,
+)
+
+try:  # 允许在未安装真机 SDK 的机器上导入本模块做纯逻辑测试
     from omnihand import HandType, OmniHand2025
-except ImportError as exc:  # 允许在未安装真机 SDK 的纯仿真机上做语法检查
+except ImportError as exc:  # pragma: no cover - 取决于环境
     HandType = None
     OmniHand2025 = None
-    _IMPORT_ERR = exc
-else:
+    _IMPORT_ERR: Exception | None = exc
+else:  # pragma: no cover - 取决于环境
     _IMPORT_ERR = None
 
 
+class SafetyError(RuntimeError):
+    """安全层拒绝执行：继续下发会有撞限位/超速风险。"""
+
+
+class SafetyWarning(UserWarning):
+    """目标被安全层修正（裁剪或限速）时发出的告警。"""
+
+
 class SafeOmniHand:
-    NUM_ACTIVE_JOINTS = 10
+    """带限位、限速与平滑收尾的 O10 封装。"""
+
+    NUM_ACTIVE_JOINTS = NUM_ACTIVE_JOINTS
 
     def __init__(
         self,
@@ -36,36 +59,70 @@ class SafeOmniHand:
         hand_device_id: int = 1,
         can_interface: str = "can0",
         max_step_rad: float = 0.15,
+        control_hz: float = 50.0,
+        speed_scale: float = 1.0,
+        hand: object | None = None,
+        sleep: Callable[[float], None] | None = None,
     ) -> None:
+        self.side = normalize_side(hand_type)
+        self.joints: tuple[JointSpec, ...] = joints_for(self.side)
+
+        self.max_step_rad = float(max_step_rad)
+        self.control_hz = float(control_hz)
+        self.speed_scale = float(speed_scale)
+        for name, value in (
+            ("max_step_rad", self.max_step_rad),
+            ("control_hz", self.control_hz),
+            ("speed_scale", self.speed_scale),
+        ):
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} 必须为正数，收到 {value!r}")
+
+        self.hand_device_id = int(hand_device_id)
+        self.can_interface = str(can_interface)
+        self._sleep = sleep if sleep is not None else time.sleep
+        self._initialized = False
+
+        if hand is not None:  # 测试注入的假手
+            self._hand = hand
+            return
+
         if OmniHand2025 is None:
-            raise RuntimeError(
+            raise SafetyError(
                 "未找到 omnihand Python 包，请先安装 third_party/agilink_omnihand_sdk。"
             ) from _IMPORT_ERR
 
-        # 严格校验左右手：拼写错误若静默回退为 LEFT，会按反向关节定义驱动真机，属安全红线问题
-        side = str(hand_type).strip().upper()
-        if side not in ("LEFT", "RIGHT"):
-            raise ValueError(f"hand_type 仅支持 LEFT / RIGHT，收到：{hand_type!r}")
-        ht = HandType.RIGHT if side == "RIGHT" else HandType.LEFT
+        ht = HandType.RIGHT if self.side == "RIGHT" else HandType.LEFT
         self._hand = OmniHand2025.create_hand_socketcan(
             hand_type=ht,
-            hand_device_id=int(hand_device_id),
-            can_interface=can_interface,
+            hand_device_id=self.hand_device_id,
+            can_interface=self.can_interface,
         )
-        self.max_step_rad = float(max_step_rad)
-        self._initialized = False
 
+    # ------------------------------------------------------------------ 构造
     @classmethod
     def from_yaml(cls, config_path: str | Path = "config/o10_config.yaml") -> "SafeOmniHand":
         with open(config_path, "r", encoding="utf-8") as f:
-            cfg = yaml.safe_load(f)
-        safety = cfg.get("safety", {})
+            cfg = yaml.safe_load(f) or {}
+        safety = cfg.get("safety", {}) or {}
         return cls(
             hand_type=cfg.get("hand_type", "RIGHT"),
             hand_device_id=cfg.get("hand_device_id", 1),
             can_interface=cfg.get("can_interface", "can0"),
             max_step_rad=safety.get("max_step_rad", 0.15),
+            control_hz=safety.get("control_hz", 50.0),
+            speed_scale=safety.get("speed_scale", 1.0),
         )
+
+    # -------------------------------------------------------------- 只读接口
+    @property
+    def raw(self) -> object:
+        """底层 SDK 对象，仅供只读探测（如触觉传感器数量），不要用来直接下发指令。"""
+        return self._hand
+
+    @property
+    def initialized(self) -> bool:
+        return self._initialized
 
     def init(self) -> bool:
         self._initialized = bool(self._hand.init())
@@ -78,46 +135,157 @@ class SafeOmniHand:
         return self._hand.get_device_info()
 
     def get_active_angles(self) -> List[float]:
-        return list(self._hand.get_all_active_joint_angles())
+        angles = [float(v) for v in self._hand.get_all_active_joint_angles()]
+        return angles
 
     def get_all_angles(self) -> List[float]:
-        return list(self._hand.get_all_joint_angles())
+        return [float(v) for v in self._hand.get_all_joint_angles()]
 
-    def set_active_angles_safe(self, target_angles: List[float]) -> List[float]:
-        """按 max_step_rad 限幅后下发目标主动关节角（单位：弧度）。"""
+    def joint_limit_violations(self, angles: Sequence[float]) -> List[str]:
+        """检查一组角度是否越界，返回可读描述（用于上机自检）。"""
+        if len(angles) != self.NUM_ACTIVE_JOINTS:
+            raise ValueError(f"需要 {self.NUM_ACTIVE_JOINTS} 个角度，收到 {len(angles)} 个。")
+        messages = []
+        for spec, value in zip(self.joints, angles):
+            if not spec.contains(float(value)):
+                messages.append(
+                    f"{spec.name}={float(value):+.4f} rad 超出 [{spec.lower:+.4f}, {spec.upper:+.4f}]"
+                )
+        return messages
+
+    # -------------------------------------------------------------- 下发接口
+    def _require_initialized(self) -> None:
         if not self._initialized:
-            raise RuntimeError("请先调用 init() 初始化灵巧手。")
+            raise SafetyError("请先调用 init() 初始化灵巧手。")
+
+    def _validate_target(self, target_angles: Sequence[float]) -> List[float]:
         if len(target_angles) != self.NUM_ACTIVE_JOINTS:
-            raise ValueError(f"O10 主动关节数量必须为 {self.NUM_ACTIVE_JOINTS}。")
+            raise ValueError(
+                f"O10 主动关节数量必须为 {self.NUM_ACTIVE_JOINTS}，收到 {len(target_angles)} 个。"
+            )
+        values = []
+        for index, value in enumerate(target_angles):
+            number = float(value)
+            if not math.isfinite(number):
+                raise SafetyError(f"第 {index} 个目标角不是有限数值：{value!r}")
+            values.append(number)
 
-        current = self.get_active_angles()
-        clamped: List[float] = []
-        for cur, tgt in zip(current, target_angles):
-            delta = float(tgt) - float(cur)
-            if abs(delta) > self.max_step_rad:
-                delta = self.max_step_rad if delta > 0 else -self.max_step_rad
-            clamped.append(cur + delta)
-
-        self._hand.set_all_active_joint_angles(clamped)
+        clamped, violations = clamp_to_limits(values, self.joints)
+        if violations:
+            detail = "; ".join(str(v) for v in violations)
+            warnings.warn(
+                f"目标角超出 {self.side} 手机械限位，已裁剪：{detail}",
+                SafetyWarning,
+                stacklevel=3,
+            )
         return clamped
 
-    def smooth_move_to(
+    def set_active_angles_safe(self, target_angles: Sequence[float]) -> List[float]:
+        """按限位 + 单步限幅修正后下发一次目标角（单位：弧度）。"""
+        self._require_initialized()
+        target = self._validate_target(target_angles)
+
+        current = self.get_active_angles()
+        if len(current) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(
+                f"读回主动关节数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(current)}。"
+            )
+
+        commands: List[float] = []
+        for index, (cur, tgt) in enumerate(zip(current, target)):
+            delta = tgt - cur
+            if abs(delta) > self.max_step_rad:
+                delta = math.copysign(self.max_step_rad, delta)
+                warnings.warn(
+                    f"单步增量被限制：{self.joints[index].name} "
+                    f"{cur:+.4f} -> {tgt:+.4f} rad，本次只下发 {cur + delta:+.4f}",
+                    SafetyWarning,
+                    stacklevel=2,
+                )
+            commands.append(cur + delta)
+
+        self._hand.set_all_active_joint_angles(commands)
+        return commands
+
+    def move_to(
         self,
-        target_angles: List[float],
-        steps: int = 25,
-        dt: float = 0.02,
-    ) -> None:
-        """分步插值平滑运动到目标关节角（默认 50 Hz）。"""
-        if len(target_angles) != self.NUM_ACTIVE_JOINTS:
-            raise ValueError(f"O10 主动关节数量必须为 {self.NUM_ACTIVE_JOINTS}。")
+        target_angles: Sequence[float],
+        speed_scale: float | None = None,
+        timeout_s: float | None = None,
+    ) -> List[float]:
+        """闭环限速移动到目标角：每周期增量 ≤ 速度限制 × 周期，且 ≤ max_step_rad。
+
+        与“一次性插值下发”相比，闭环版本以读回角度为准，真机滞后时会自动慢下来，
+        不会把目标越甩越远。``speed_scale`` 用于在实测确认后整体放缩速度（默认取配置值）。
+        """
+        self._require_initialized()
+        target = self._validate_target(target_angles)
+
+        scale = self.speed_scale if speed_scale is None else float(speed_scale)
+        if not math.isfinite(scale) or scale <= 0:
+            raise ValueError(f"speed_scale 必须为正数，收到 {speed_scale!r}")
+
+        dt = 1.0 / self.control_hz
+        step_limits = [
+            min(spec.max_speed * scale * dt, self.max_step_rad) for spec in self.joints
+        ]
 
         start = self.get_active_angles()
-        for step in range(1, steps + 1):
-            alpha = step / float(steps)
-            interp = [s + alpha * (float(t) - s) for s, t in zip(start, target_angles)]
-            self.set_active_angles_safe(interp)
-            time.sleep(dt)
+        planned_cycles = max(
+            (abs(tgt - cur) / limit for cur, tgt, limit in zip(start, target, step_limits)),
+            default=0.0,
+        )
+        budget = timeout_s if timeout_s is not None else planned_cycles * dt + 5.0
+        deadline = time.monotonic() + budget
 
-    def return_zero(self, steps: int = 30, dt: float = 0.02) -> None:
-        """离场前平滑回零位（五指自然微张）。"""
-        self.smooth_move_to([0.0] * self.NUM_ACTIVE_JOINTS, steps=steps, dt=dt)
+        commands: List[float] = []
+        while True:
+            current = self.get_active_angles()
+            if len(current) != self.NUM_ACTIVE_JOINTS:
+                raise SafetyError(
+                    f"读回主动关节数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(current)}。"
+                )
+
+            commands = []
+            reached = True
+            for cur, tgt, limit in zip(current, target, step_limits):
+                diff = tgt - cur
+                if abs(diff) <= limit:
+                    commands.append(tgt)
+                else:
+                    commands.append(cur + math.copysign(limit, diff))
+                    reached = False
+
+            self._hand.set_all_active_joint_angles(commands)
+            if reached:
+                return commands
+
+            if time.monotonic() > deadline:
+                raise SafetyError(
+                    f"move_to 超时（{budget:.1f}s）：关节没有按预期跟随，请检查供电、CAN 与是否被卡住。"
+                )
+            self._sleep(dt)
+
+    def open_pose(
+        self,
+        speed_scale: float | None = None,
+        timeout_s: float | None = None,
+    ) -> List[float]:
+        """平滑张开五指到全伸姿态（``[0.0] * 10``），供离场断电前使用。
+
+        注意：这是“张开/复位”而不是把手指收拢的机械零位。
+        """
+        return self.move_to(
+            [0.0] * self.NUM_ACTIVE_JOINTS,
+            speed_scale=speed_scale,
+            timeout_s=timeout_s,
+        )
+
+    def return_zero(self, **kwargs) -> List[float]:
+        """已废弃：语义容易误解为“收拢”，请改用 :meth:`open_pose`。"""
+        warnings.warn(
+            "return_zero() 已更名为 open_pose()（该动作是张开五指，不是收拢）。",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.open_pose(**kwargs)

@@ -1,46 +1,94 @@
 # omnihand-o10-bench
 
-智元 **OmniHand 2025 灵动款（O10，非触觉版）** 桌面固定工位专项仓库（2026-12-11 ~ 2027-01-11）。
+智元 **OmniHand 2025（O10）右手**桌面固定工位专项仓库（2026-12-11 ~ 2027-01-11）。
 
-## 项目边界与目标
-- **硬件**：OmniHand 2025（10 主动自由度 / 16 总自由度，24V DC，待机 0.2A，峰值 3.5A）。
-- **通信路线**：全员统一走 **CAN-FD（Ubuntu 24.04 + Linux SocketCAN `can0`，1M/5M）**，不经过 RS485 过渡。
-- **寒假前范围**：不上 CS625 机械臂，桌面固定工位完成 **Demo 1–3** 并通过第 5 周陌生人复现验收（Demo 4 拧螺母顺延至年后）。
+## 机型与边界
+- **实物**：OmniHand 2025（O10），**右手**，**标准（非触觉）版**；10 主动 + 6 被动自由度，24V DC。
+- **触觉**：官方同时销售「标准版」与「触觉版（with Tactile）」两个型号，标准版机身不带 1D 触觉传感器。
+  本仓库按实物为准，`scripts/check_hardware.py` 会打印设备自报的触觉传感器数量（标准版应为 0）——
+  **以实测为准，不靠商品页或 SDK 文档推断**（SDK 文档默认描述的是触觉版）。
+- **通信**：全员统一走 **CAN-FD**（Ubuntu 24.04 + Linux SocketCAN `can0`，仲裁 1 Mbps / 数据 5 Mbps，
+  采样点 80% / 75%），不经过 RS485 过渡。
+- **寒假范围**：不上 CS625 机械臂，桌面固定工位完成 **Demo 1–3** 并通过第 5 周陌生人复现验收；
+  Demo 4 拧螺母顺延至年后。
 - **官方仓库参考**：
   - SDK（C++/Python/ROS 2）：https://github.com/AgibotTech/agilink_omnihand_sdk
   - URDF / 3D 模型：https://github.com/AgibotTech/agilink_omnihand_description
   - 上位机工具箱：https://github.com/AgibotTech/agilink_omnihand_toolbox
 
-## 排班与分工
-| 成员 | 角色 | 真机时段 | 主责模块 |
-| :--- | :--- | :--- | :--- |
-| 负责人 | 项目统管 | 联合验收 | `main` 分支合并、安全红线、周验收 |
-| 主力 A | 主力 A | 上午 `09:00–13:00` | 硬件链路、桌面底座 CAD/打印、Demo 1 & Demo 2 |
-| 主力 B | 主力 B | 下午 `14:00–18:00` | MuJoCo 仿真对齐、手内操作、Demo 3 |
-| 机动备选 | 机动备选 | 按需协助 | 文档/FAQ、测试道具准备、第 5 周陌生人复现验收 |
+## 安全红线（上机前必读）
+1. 真机动作一律经 `core_sdk.SafeOmniHand` 下发，禁止绕过安全封装直接操作底层 `omnihand` 对象。
+2. 目标角先按**官方机械限位**裁剪（左右手同名关节限位符号相反），越界会告警，不会静默执行。
+3. 下发速率同时受 `max_step_rad`（单步上限）与 `control_hz`（控制环频）约束，不会一步跳到极限。
+4. 首次上机：稳压电源锁 **24.0 V / 1.50 A** 限流，底座固定，手部无人。
+5. `hand_type` 非法直接报错，**不自动猜左右手**（猜错等于按反向关节定义驱动真机）。
+
+## 排班与分工（只记角色，不记姓名）
+| 角色 | 真机时段 | 主责模块 |
+| :--- | :--- | :--- |
+| 负责人 | 联合验收 | `main` 分支合并、安全红线、周验收 |
+| 主力 A | 上午 `09:00–13:00` | 硬件链路、桌面底座 CAD/打印、Demo 1 & Demo 2 |
+| 主力 B | 下午 `14:00–18:00` | MuJoCo 仿真对齐、手内操作、Demo 3 |
+| 机动备选 | 按需协助 | 文档/FAQ、测试道具准备、第 5 周陌生人复现验收 |
+
+> 人员到岗情况还在变，仓库只记角色不记姓名，换人不改文档。
 
 ## 快速上手（Ubuntu 24.04，两台笔记本统一执行）
 ```bash
-# 1. 一键初始化 Python 虚拟环境、安装依赖并拉取官方 SDK 与 URDF 到 third_party/
+# 1. 一键初始化：系统依赖 + .venv + 安装本包 + 拉取官方 SDK/URDF 到 third_party/
 ./scripts/setup_env.sh
 source .venv/bin/activate
 
-# 2. 拉起 SocketCAN 接口（1 Mbps 仲裁域 / 5 Mbps 数据域）
+# 2. 拉起 SocketCAN 接口（1 Mbps 仲裁域 / 5 Mbps 数据域，采样点 80%/75%）
 ./scripts/bringup_can.sh
 
-# 3. 只读连通性测试（不驱动电机，先确认设备信息与关节角度可读）
+# 3. 只读自检：机型、左右手、关节限位、触觉传感器配置（不驱动电机）
+python3 scripts/check_hardware.py
+
+# 4. 最小连通性自检（默认只读）
 python3 scripts/smoke_test_socketcan.py
 
-# 4. 离场前归零（确认电源限流已设为 1.50A 后执行）
-python3 scripts/return_zero.py
+# 5. 校验官方 URDF 与真机限位表是否一致（上真机前必跑）
+python3 sim/urdf_check.py
+
+# 6. 离场前张开五指，然后断电
+python3 scripts/open_pose.py
+
+# 7. 无硬件也能跑的单元测试
+pytest
 ```
 
 ## 目录结构
-- `config/`：硬件与手型配置（`hand_type`、`hand_device_id`、`can_interface`）
-- `core_sdk/`：带步长限幅与安全检查的 Python SDK 封装
-- `scripts/`：环境初始化、CAN-FD 拉起、只读自检、离场归零脚本
-- `third_party/`：存放官方 `agilink_omnihand_sdk` 与 `agilink_omnihand_description`（已加入 `.gitignore`，不入库）
-- `sim/`：MuJoCo 仿真模型与关节映射表
-- `demos/`：Demo 1–3 实现代码与验收记录（含年后 Demo 4 预留）
+- `config/`：硬件与手型配置（`hand_type`、`hand_device_id`、`can_interface`、安全参数）
+- `core_sdk/`：安全封装层
+  - `limits.py`：官方关节限位/速度表（左右手各一份）+ 裁剪逻辑
+  - `safety_guard.py`：限位 + 限速 + 平滑收尾（`SafeOmniHand`）
+  - `hardware.py`：只读探测（机型、触觉传感器）
+  - `urdf.py`：URDF 解析与限位对照
+- `scripts/`：环境初始化、CAN 拉起、上机自检、张开五指
+- `tests/`：安全逻辑单测（不需要真机，CI 自动跑）
+- `sim/`：MuJoCo 仿真目录，目前提供 URDF 关节表/限位一致性校验
+- `demos/`：Demo 1–4 说明与实现（代码待补）
 - `cad/`：桌面三姿态快拆底座与支架 CAD
-- `docs/`：Git 分支规范与日常交接打卡模板
+- `docs/`：Git 分支规范与每日交接打卡模板
+- `third_party/`：官方 `agilink_omnihand_sdk` 与 `agilink_omnihand_description`（已加入 `.gitignore`，不入库）
+
+## 运动控制说明
+`SafeOmniHand.move_to()` 是**闭环限速**：每个控制周期读回当前角度，按
+「官方速度限制 × 控制周期」推进，单步再受 `max_step_rad` 兜底；读回滞后时会自动变慢，不会越跑越快。
+- 官方表的「速度限制」列单位写作 rad/s（0.164 / 0.308），但该数值相对常见手势速度偏保守。
+  **首周实测后**用 `config/o10_config.yaml` 里的 `safety.speed_scale` 调整（建议 1 → 2 → 5 逐档试，
+  以动作跟手、不抖动、不失步为准）。不要直接删掉限速。
+- `open_pose()` 是**张开五指**（全伸位，目标角 0.0 rad），不是把手指收拢；每日离场断电前执行。
+
+## 开发
+```bash
+pip install -e ".[dev]"
+pytest
+```
+CI 见 `.github/workflows/ci.yml`：Python 3.10 / 3.12 跑纯逻辑单测 + 脚本语法检查，不接硬件。
+
+## 已知限制
+- `demos/`、`cad/` 仍以说明为主，最小可跑通路在逐步补；`sim/` 目前只有 URDF 校验，MuJoCo 模型加载待主力 B 落地。
+- 速度限制口径（rad/s 是否符合实测）需要上机后确认，见上节。
+- 标准版无触觉，Demo 2/3 的接触反馈只能靠视觉与电流/位置间接判断，方案上需提前考虑。

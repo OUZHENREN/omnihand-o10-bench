@@ -6,6 +6,8 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+.coverage
+htmlcov/
 
 # Official third-party repos (cloned locally via scripts/setup_env.sh)
 third_party/*
@@ -23,10 +25,11 @@ log/
 .idea/
 .DS_Store
 
-# Logs & runtime bags
+# 运行产物：日志、录包、原始数据
+# 注意：这里不再一刀切忽略 *.csv —— 标定表、验收记录需要入库；
+#      体积大的原始数据统一放 data/raw/（已忽略）。
 logs/
+data/raw/
 *.bag
 *.db3
-*.csv
-*.mp4
-*.avi
+*.log

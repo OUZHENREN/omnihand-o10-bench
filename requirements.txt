@@ -1,8 +1,3 @@
-# OmniHand 2025 (O10) 桌面专项基础 Python 依赖（Ubuntu 24.04）
-pyyaml>=6.0
-numpy>=1.26
-mujoco>=3.1
-opencv-python>=4.9
-pupil-apriltags>=1.0.4
-matplotlib>=3.8
-pytest>=8.0
+# 一键安装全部开发依赖（核心包 + 仿真 + 视觉 + 测试）
+# 依赖定义在 pyproject.toml 的 optional-dependencies 中，避免两处维护
+-e .[sim,vision,dev]

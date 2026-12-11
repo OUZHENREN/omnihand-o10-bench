@@ -1,0 +1,89 @@
+"""上机只读自检：确认机型、左右手、关节限位与触觉传感器配置。
+
+全程只读，不驱动任何电机，可在第一次通电时放心运行。
+
+用法::
+
+    python3 scripts/check_hardware.py
+    python3 scripts/check_hardware.py --config config/o10_config.yaml
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from core_sdk import (  # noqa: E402
+    SafeOmniHand,
+    probe_product_type,
+    probe_tactile,
+    tactile_verdict,
+)
+
+
+def print_joint_table(hand: SafeOmniHand, angles: list[float]) -> list[str]:
+    print(f"\n[关节] 设备读回 {len(angles)} 个主动关节角（{hand.side} 手限位表）")
+    print(f"  {'#':<3}{'关节名':<22}{'当前(rad)':>11}{'下限':>10}{'上限':>10}  状态")
+    problems = []
+    for index, (spec, value) in enumerate(zip(hand.joints, angles), start=1):
+        ok = spec.contains(value)
+        if not ok:
+            problems.append(
+                f"{spec.name}={value:+.4f} rad 超出 [{spec.lower:+.4f}, {spec.upper:+.4f}]"
+            )
+        print(
+            f"  {index:<3}{spec.name:<22}{value:>+11.4f}{spec.lower:>+10.4f}"
+            f"{spec.upper:>+10.4f}  {'OK' if ok else '越界!'}"
+        )
+    return problems
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="OmniHand 2025 (O10) 只读硬件自检")
+    parser.add_argument("--config", default="config/o10_config.yaml", help="配置文件路径")
+    args = parser.parse_args()
+
+    hand = SafeOmniHand.from_yaml(args.config)
+    print(f"[配置] {Path(args.config).resolve()}")
+    print(f"        hand_type={hand.side}, can_interface={hand.can_interface}, "
+          f"hand_device_id={hand.hand_device_id}")
+    print(f"        control_hz={hand.control_hz:g}, speed_scale={hand.speed_scale:g}, "
+          f"max_step_rad={hand.max_step_rad:g}")
+
+    if not hand.init():
+        print("❌ 初始化失败：请检查 24V 供电、can0 是否 UP、CAN_H/CAN_L 是否接反。", file=sys.stderr)
+        return 1
+
+    print("\n✅ SocketCAN 初始化成功")
+    print(f"[厂商] {hand.get_vendor_info()}")
+    print(f"[设备] {hand.get_device_info()}")
+    product_type = probe_product_type(hand)
+    if product_type is not None:
+        print(f"[机型] product_type={product_type}")
+
+    angles = hand.get_active_angles()
+    problems = print_joint_table(hand, angles)
+
+    print("\n[触觉] 读取设备自报的 1D 触觉传感器信息 ...")
+    tactile = probe_tactile(hand)
+    print(f"       数量: {tactile['count']}")
+    if tactile["serial_numbers"]:
+        print(f"       序列号: {tactile['serial_numbers']}")
+    print(f"       结论: {tactile_verdict(tactile)}")
+
+    print("\n[提示] 请同时核对设备信息中的左右手字段与机身铭牌；读回角度若普遍越界，"
+          "优先怀疑 hand_type 配反或关节映射不一致。")
+
+    if problems:
+        print("\n⚠️ 检测到越界关节：", file=sys.stderr)
+        for item in problems:
+            print(f"   - {item}", file=sys.stderr)
+        return 2
+
+    print("\n✅ 自检通过（未驱动任何电机）")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

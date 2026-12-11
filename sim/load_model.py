@@ -15,14 +15,18 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-DEFAULT_MODEL = REPO_ROOT / "assets" / "omnihand_description" / "mjcf" / "omnihand_right.xml"
-DEFAULT_SCENE = REPO_ROOT / "assets" / "omnihand_description" / "mjcf" / "scene.xml"
+MJCF_DIR = REPO_ROOT / "assets" / "omnihand_description" / "mjcf"
+# 官方 omnihand_right.xml 里 <include file="omnihand_asset.xml"/> 被注释掉了，
+# 单独加载会报 "unknown default class name"；scene.xml 会正确组合左右手与资产。
+DEFAULT_SCENE = MJCF_DIR / "scene.xml"
+DEFAULT_MODEL = DEFAULT_SCENE
 
 
 def static_report(path: Path) -> int:
@@ -50,7 +54,13 @@ def mujoco_report(path: Path) -> int:
         print("提示：加 --static 可以只做 XML 结构检查。", file=sys.stderr)
         return 1
 
-    model = mujoco.MjModel.from_xml_path(str(path))
+    try:
+        model = mujoco.MjModel.from_xml_path(str(path))
+    except ValueError as exc:
+        print(f"❌ 加载失败：{exc}", file=sys.stderr)
+        print("   官方 omnihand_right.xml 的 asset include 被注释，单独加载会缺默认类；"
+              "请用 scene.xml（默认）或 --scene。", file=sys.stderr)
+        return 1
     print(f"[MuJoCo] {path}")
     print(f"  nq(位置自由度)={model.nq}  nv(速度自由度)={model.nv}  nu(执行器)={model.nu}  njnt={model.njnt}")
     print(f"  timestep={model.opt.timestep}  gravity={model.opt.gravity}")
@@ -68,7 +78,7 @@ def mujoco_report(path: Path) -> int:
     return 0
 
 
-def open_viewer(path: Path) -> int:
+def open_viewer(path: Path, speed: float = 1.0) -> int:
     try:
         import mujoco
         import mujoco.viewer
@@ -76,12 +86,27 @@ def open_viewer(path: Path) -> int:
         print(f"需要 mujoco 与图形界面：{exc}", file=sys.stderr)
         return 1
 
-    model = mujoco.MjModel.from_xml_path(str(path))
+    try:
+        model = mujoco.MjModel.from_xml_path(str(path))
+    except ValueError as exc:
+        print(f"❌ 加载失败：{exc}", file=sys.stderr)
+        print("   请用 scene.xml（默认）加载。", file=sys.stderr)
+        return 1
     data = mujoco.MjData(model)
-    print("打开 MuJoCo 窗口，关闭窗口退出。")
+    print(f"打开 MuJoCo 窗口，关闭窗口退出（实时倍率 {speed:g}x）。")
     with mujoco.viewer.launch_passive(model, data) as viewer:
+        wall_start = time.monotonic()
+        sim_start = data.time
         while viewer.is_running():
-            mujoco.mj_step(model, data)
+            if speed <= 0:
+                mujoco.mj_step(model, data)  # 逐帧单步
+            else:
+                # 按墙钟时间推进仿真，避免"2ms/帧"看起来像慢动作
+                target = sim_start + (time.monotonic() - wall_start) * speed
+                steps = 0
+                while data.time < target and steps < 500:
+                    mujoco.mj_step(model, data)
+                    steps += 1
             viewer.sync()
     return 0
 
@@ -92,6 +117,8 @@ def main() -> int:
     parser.add_argument("--scene", action="store_true", help="改用双手场景 scene.xml")
     parser.add_argument("--static", action="store_true", help="只做 XML 结构检查，不依赖 mujoco")
     parser.add_argument("--viewer", action="store_true", help="打开可视化窗口")
+    parser.add_argument("--speed", type=float, default=1.0,
+                        help="实时倍率：1.0=实时，2.0=两倍速，0=逐帧单步")
     args = parser.parse_args()
 
     path = Path(args.scene and DEFAULT_SCENE or args.model)
@@ -103,7 +130,7 @@ def main() -> int:
     if args.static:
         return static_report(path)
     if args.viewer:
-        return open_viewer(path)
+        return open_viewer(path, speed=args.speed)
     return mujoco_report(path)
 
 

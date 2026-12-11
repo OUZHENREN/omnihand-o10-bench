@@ -7,8 +7,11 @@
 两个必须记住的点：
 1. **左右手同名关节的限位符号相反**（例如 thumb_roll 右手 -0.03~1.12，左手 -1.12~0.03），
    所以 hand_type 一旦搞反，限位表也会反，绝不能“自动猜”。
-2. 官方表里的「速度限制」单位为 rad/s，本仓库据此做速率限制；
-   若实测真机明显快于该值，用配置里的 ``safety.speed_scale`` 调整，而不是删掉限速。
+2. 官方 API 表的「速度限制」列写作 rad/s（0.164 / 0.308），但与官方产品页
+   「最小开合时间 0.7 s（Typ）」对不上：1.48 rad 在 0.7 s 内完成约需 2.1 rad/s，
+   比表值大一个数量级。因此该列**只存档、不用于限速**，实际限速基准取
+   ``DEFAULT_MAX_JOINT_SPEED``（2.0 rad/s），可在配置里用
+   ``safety.max_joint_speed_rad_s`` / ``speed_scale`` 调整。
 """
 
 from __future__ import annotations
@@ -18,6 +21,11 @@ from typing import Sequence
 
 NUM_ACTIVE_JOINTS = 10
 
+# 限速基准（rad/s）：由官方产品页“最小开合时间 0.7 s（Typ）”推算，
+# 1.48 rad / 0.7 s ≈ 2.1 rad/s，向下取整到 2.0 留保守余量。
+# 注意：另一份规格书写 0.5 s，两处不一致，取更保守的 0.7 s。
+DEFAULT_MAX_JOINT_SPEED = 2.0
+
 
 @dataclass(frozen=True)
 class JointSpec:
@@ -26,7 +34,7 @@ class JointSpec:
     name: str
     lower: float
     upper: float
-    max_speed: float  # rad/s
+    spec_speed_rad_s: float  # 官方 API 表「速度限制」列原值，仅存档（口径存疑，见模块注释）
 
     def clamp(self, value: float) -> float:
         return min(max(float(value), self.lower), self.upper)

@@ -12,4 +12,5 @@ can_dbitrate: 5000000     # 数据域波特率 5 Mbps (CAN-FD)
 safety:
   max_step_rad: 0.15      # 单次下发允许的最大单关节角度变化量（弧度），兜底用
   control_hz: 50.0        # 控制循环频率（Hz），move_to 的插值周期由此决定
-  speed_scale: 1.0        # 速度放缩系数：1.0 = 官方速度限制表原值；实测确认后可调大
+  speed_scale: 1.0        # 速度放缩系数：1.0 = 名义速度上限；实测跟手后可适当调大
+  max_joint_speed_rad_s: 2.0  # 名义关节速度上限（由官方“最小开合时间 0.7s”推算，保守取整）

@@ -63,9 +63,9 @@ def test_move_to_reaches_target_and_respects_rates(make_hand):
     assert fake.angles == pytest.approx([0.0] * 10, abs=1e-9)
 
     dt = 1.0 / hand.control_hz
+    limit = min(hand.max_joint_speed_rad_s * hand.speed_scale * dt, hand.max_step_rad)
     for previous, current in zip([FLEXED] + fake.commands, fake.commands):
-        for index, (before, after) in enumerate(zip(previous, current)):
-            limit = min(RIGHT_JOINTS[index].max_speed * hand.speed_scale * dt, hand.max_step_rad)
+        for before, after in zip(previous, current):
             assert abs(after - before) <= limit + 1e-9
 
 

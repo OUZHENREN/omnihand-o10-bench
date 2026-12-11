@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from core_sdk.limits import (
+    DEFAULT_MAX_JOINT_SPEED,
     LEFT_JOINTS,
     NUM_ACTIVE_JOINTS,
     RIGHT_JOINTS,
@@ -36,11 +37,18 @@ def test_left_hand_signs_are_flipped():
     assert LEFT_JOINTS[2].upper == pytest.approx(0.0)
 
 
-def test_speed_limits_are_positive_and_split_by_joint_type():
+def test_official_spec_speed_column_is_archived_verbatim():
+    # 官方 API 表「速度限制」列：abad/roll = 0.164，pip/mcp = 0.308（rad/s，口径存疑，仅存档）
     for spec in RIGHT_JOINTS + LEFT_JOINTS:
-        assert spec.max_speed > 0
         expected = 0.164 if "abad" in spec.name or "roll" in spec.name else 0.308
-        assert spec.max_speed == pytest.approx(expected)
+        assert spec.spec_speed_rad_s == pytest.approx(expected)
+
+
+def test_default_rate_limit_is_spec_derived():
+    # 官方产品页“最小开合时间 0.7s” ⇒ 1.48 rad / 0.7 s ≈ 2.1 rad/s，明显大于表值，
+    # 说明 API 表那一列不能直接当限速用。
+    assert DEFAULT_MAX_JOINT_SPEED == pytest.approx(2.0)
+    assert DEFAULT_MAX_JOINT_SPEED > RIGHT_JOINTS[4].spec_speed_rad_s
 
 
 @pytest.mark.parametrize("raw, expected", [("right", "RIGHT"), (" LEFT ", "LEFT"), ("Left", "LEFT")])

@@ -25,6 +25,7 @@ def test_config_has_required_safety_entries():
     assert safety["max_step_rad"] == 0.15
     assert safety["control_hz"] == 50.0
     assert safety["speed_scale"] == 1.0
+    assert safety["max_joint_speed_rad_s"] == 2.0
 
 
 def test_config_uses_can_fd_bitrates():
@@ -49,3 +50,4 @@ def test_from_yaml_maps_every_safety_field(monkeypatch):
     assert captured["max_step_rad"] == 0.15
     assert captured["control_hz"] == 50.0
     assert captured["speed_scale"] == 1.0
+    assert captured["max_joint_speed_rad_s"] == 2.0

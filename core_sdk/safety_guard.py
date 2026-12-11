@@ -3,8 +3,8 @@
 这一层只做三件事，但每件都必须可靠：
 
 1. **限位**：目标角先按左右手各自的机械限位裁剪（``limits.py``），越界一律告警；
-2. **限速**：每次下发的单关节增量不超过「官方速度限制 × 控制周期」，同时受
-   ``max_step_rad`` 兜底，避免一步跳到极限位置；
+2. **限速**：每次下发的单关节增量不超过「名义关节速度 × 控制周期」（默认 2.0 rad/s，
+   由官方“最小开合时间 0.7s”推算），同时受 ``max_step_rad`` 兜底，避免一步跳到极限位置；
 3. **可控收尾**：``open_pose()`` 平滑张开五指，供每日离场断电前使用。
 
 约定：
@@ -23,6 +23,7 @@ from typing import Callable, List, Sequence
 import yaml
 
 from .limits import (
+    DEFAULT_MAX_JOINT_SPEED,
     NUM_ACTIVE_JOINTS,
     JointSpec,
     clamp_to_limits,
@@ -61,6 +62,7 @@ class SafeOmniHand:
         max_step_rad: float = 0.15,
         control_hz: float = 50.0,
         speed_scale: float = 1.0,
+        max_joint_speed_rad_s: float = DEFAULT_MAX_JOINT_SPEED,
         hand: object | None = None,
         sleep: Callable[[float], None] | None = None,
     ) -> None:
@@ -70,10 +72,12 @@ class SafeOmniHand:
         self.max_step_rad = float(max_step_rad)
         self.control_hz = float(control_hz)
         self.speed_scale = float(speed_scale)
+        self.max_joint_speed_rad_s = float(max_joint_speed_rad_s)
         for name, value in (
             ("max_step_rad", self.max_step_rad),
             ("control_hz", self.control_hz),
             ("speed_scale", self.speed_scale),
+            ("max_joint_speed_rad_s", self.max_joint_speed_rad_s),
         ):
             if not math.isfinite(value) or value <= 0:
                 raise ValueError(f"{name} 必须为正数，收到 {value!r}")
@@ -112,6 +116,9 @@ class SafeOmniHand:
             max_step_rad=safety.get("max_step_rad", 0.15),
             control_hz=safety.get("control_hz", 50.0),
             speed_scale=safety.get("speed_scale", 1.0),
+            max_joint_speed_rad_s=safety.get(
+                "max_joint_speed_rad_s", DEFAULT_MAX_JOINT_SPEED
+            ),
         )
 
     # -------------------------------------------------------------- 只读接口
@@ -213,10 +220,11 @@ class SafeOmniHand:
         speed_scale: float | None = None,
         timeout_s: float | None = None,
     ) -> List[float]:
-        """闭环限速移动到目标角：每周期增量 ≤ 速度限制 × 周期，且 ≤ max_step_rad。
+        """闭环限速移动到目标角：每周期增量 ≤ 名义速度 × 周期，且 ≤ max_step_rad。
 
         与“一次性插值下发”相比，闭环版本以读回角度为准，真机滞后时会自动慢下来，
         不会把目标越甩越远。``speed_scale`` 用于在实测确认后整体放缩速度（默认取配置值）。
+        每周期增量 = min(max_joint_speed_rad_s × speed_scale × dt, max_step_rad)。
         """
         self._require_initialized()
         target = self._validate_target(target_angles)
@@ -226,9 +234,8 @@ class SafeOmniHand:
             raise ValueError(f"speed_scale 必须为正数，收到 {speed_scale!r}")
 
         dt = 1.0 / self.control_hz
-        step_limits = [
-            min(spec.max_speed * scale * dt, self.max_step_rad) for spec in self.joints
-        ]
+        per_cycle = self.max_joint_speed_rad_s * scale * dt
+        step_limits = [min(per_cycle, self.max_step_rad)] * self.NUM_ACTIVE_JOINTS
 
         start = self.get_active_angles()
         planned_cycles = max(

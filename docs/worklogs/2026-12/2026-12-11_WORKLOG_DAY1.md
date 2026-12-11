@@ -17,7 +17,8 @@
 | 19:27–19:33 | 范围收紧到 Demo 1、环境体检、数据分析、CI 检查 | `3d11c02` |
 | 19:33–19:41 | 分支保护启用并验证、ruff 接入 | `598fb5c` |
 | 19:41–19:46 | 开源复用机制、Demo 1 深度扫描 | `d187e10` |
-| 19:47–19:52 | 日志合并规范、官方仓库与 Demo 开源实现排查 | `afa7c82` + 本批 |
+| 19:47–19:52 | 日志合并规范、官方仓库与 Demo 开源实现排查 | `afa7c82` |
+| 19:52–20:15 | MuJoCo 本机适配（AMD RX550）、查看器实时化 | `bf47131`、`52b9e3e` |
 
 ## 1. 18:54–18:57 仓库体检与首次推送
 
@@ -101,6 +102,17 @@ python3 sim/urdf_check.py    # 左右手限位一致
   - Demo 2：apriltag_ros（BSD-2）、easy_handeye2（LGPL-3.0）、VISP
   - Demo 3：IsaacGymEnvs（ShadowHand）、ManiSkill（Apache-2.0）、robosuite（MIT）、dex-retargeting（MIT）、LEAP（CC BY-NC）
 - `scripts/fetch_references.sh` 改为分组拉取（base / grasp / vision / sim / all），仍不入库。
+
+## 9. 19:52–20:15 MuJoCo 本机适配
+
+- 本机 i7-13700KF / 16 GB / **AMD RX 550 4 GB**，无 CUDA。
+- 实测：`mujoco 4.1.0` 可装；`scene.xml` 可加载（nq=32）；WSLg 下窗口可开；EGL 离屏渲染成功。
+- 发现官方 `omnihand_right.xml` 的 `<include file="omnihand_asset.xml"/>` 被注释，单独加载报
+  `unknown default class name` → 加载器默认改用 `scene.xml`，报错时给出提示。
+- "帧率低"实为**仿真推进慢**：旧循环每帧只走 2 ms（0.43x 实时），渲染本身 214 FPS。
+  已改为按墙钟时间推进（实测 1.00x），并加 `--speed`（2 倍速 / 0 逐帧）。
+- Isaac Sim 要求 16 GB 显存、32 GB 内存、RTX 40/50 级别显卡，本机与 5060 笔记本均不建议；
+  Demo 3 仍用 MuJoCo。
 
 ## 下一步（12.14 环境日）
 

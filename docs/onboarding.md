@@ -131,8 +131,9 @@ source .venv/bin/activate
 ### 2.3 跑通第一组检查（不需要硬件）
 
 ```bash
-python3 sim/urdf_check.py    # 校验模型限位
-pytest                        # 跑单元测试，应该 50 项左右全过
+./scripts/self_check.sh       # 环境体检：缺什么一眼看清
+python3 sim/urdf_check.py     # 校验模型限位
+pytest                        # 单元测试全过
 ```
 
 看到 `✅` 和 `passed` 就说明环境 OK。

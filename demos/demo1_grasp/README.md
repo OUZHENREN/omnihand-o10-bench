@@ -1,6 +1,6 @@
 # Demo 1：多形态 / 多刚度物体抓取与抗扰动
 
-主责：**高源**。验收标准见 [docs/demos.md](../../docs/demos.md#1-demo-1p0多形态--多刚度物体抓取与抗扰动)。
+主责：**高源**。验收标准见 [docs/demos.md](../../docs/demos.md)。
 
 ## 文件
 

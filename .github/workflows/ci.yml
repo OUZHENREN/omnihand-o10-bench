@@ -32,4 +32,13 @@ jobs:
         run: bash -n scripts/*.sh
 
       - name: Python byte-compile
-        run: python -m compileall -q core_sdk scripts
+        run: python -m compileall -q core_sdk demos sim scripts
+
+      - name: Markdown relative links
+        run: python3 scripts/check_md_links.py
+
+      - name: Static model check (no MuJoCo needed)
+        run: python3 sim/load_model.py --static
+
+      - name: Demo 1 dry-run (no hardware)
+        run: python3 demos/demo1_grasp/grasp_demo.py --object 海绵块

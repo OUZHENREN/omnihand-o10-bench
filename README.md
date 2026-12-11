@@ -10,8 +10,8 @@
   **以实测为准，不靠商品页或 SDK 文档推断**（SDK 文档默认描述的是触觉版）。
 - **通信**：全员统一走 **CAN-FD**（Ubuntu 24.04 + Linux SocketCAN `can0`，仲裁 1 Mbps / 数据 5 Mbps，
   采样点 80% / 75%），不经过 RS485 过渡。
-- **寒假范围**：不上 CS625 机械臂，桌面固定工位完成 **Demo 1–3** 并通过第 5 周陌生人复现验收；
-  Demo 4 拧螺母顺延至年后。
+- **寒假范围**：不上 CS625 机械臂，桌面固定工位**先做通 Demo 1**（抓取 + 抗扰动）；
+  Demo 2（视觉）与 Demo 3（手内转棱柱）**暂停**，视 Demo 1 进度与硬件到货再启动；Demo 4 顺延至年后。
 - **官方仓库参考**：
   - SDK（C++/Python/ROS 2）：https://github.com/AgibotTech/agilink_omnihand_sdk
   - URDF / 3D 模型：https://github.com/AgibotTech/agilink_omnihand_description
@@ -35,6 +35,9 @@
 
 ## 快速上手（Ubuntu 24.04，两台笔记本统一执行）
 ```bash
+# 0. 环境体检（新人第一天先跑这个）
+./scripts/self_check.sh
+
 # 1. 一键初始化：系统依赖 + .venv + 安装本包 + 拉取官方 SDK 到 third_party/
 #    （官方 URDF / MJCF / STL 已随仓库放在 assets/，无需再拉）
 ./scripts/setup_env.sh

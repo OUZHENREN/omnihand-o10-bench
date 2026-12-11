@@ -15,6 +15,46 @@
 负责人要做的事（GitHub 仓库 Settings → Branches）：
 - 给 `main` 加保护：`Require a pull request before merging`，建议再勾 `Require approvals`（1 人）。
 
+## 1.1 GitHub 规则集（2026-12-11 已启用）
+
+仓库 `Settings → Rules → Rulesets` 里有一条名为 **`protect-main`** 的活动规则集：
+
+| 配置项 | 设置 |
+| :--- | :--- |
+| 目标分支 | 默认分支（`main`） |
+| 限制删除 | ✅ 开 |
+| 阻碍力推 | ✅ 开 |
+| 合并前需要提交拉取请求 | ✅ 开（**需要审批数 = 0**） |
+| 合并前需先解决对话问题 | ✅ 开 |
+| 需要状态检查 | ⬜ 待 CI 稳定后加 `test (3.10)` / `test (3.12)` |
+
+**含义**：任何人（包括负责人）都不能直接 `git push origin main`，必须"开分支 → push 分支 → 网页提 PR → 合并"。
+需要审批数为 0，所以可以自己合并自己的 PR，不会被"没人批"卡住。
+
+实测（2026-12-11）：
+
+```text
+remote: error: GH013: Repository rule violations found for refs/heads/main.
+remote: - Changes must be made through a pull request.
+```
+
+## 1.2 提 PR 的步骤（新人版）
+
+```bash
+git switch -c dev/gaoyuan     # 第一次创建；之后用 git switch dev/gaoyuan
+git add -A
+git commit -m "feat(demo1): 海绵块抓取参数初版"
+git push -u origin dev/gaoyuan
+```
+
+推完后打开仓库网页，会看到 **Compare & pull request** 按钮：
+
+1. 点它，base 选 `main`，标题写清楚做了什么；
+2. 描述里写：改了什么、跑了哪些测试（`pytest` / `ruff check .`）；
+3. 点 **Create pull request**；
+4. 自己点 **Merge pull request**（审批数为 0，可直接合并）；
+5. 回到本地：`git switch main && git pull`。
+
 ## 2. 为什么分支能避免"互相覆盖"
 
 分支把每个人的改动隔离在各自的时间线上，合并时 Git 会逐行对比：

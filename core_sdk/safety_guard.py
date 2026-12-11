@@ -17,8 +17,8 @@ from __future__ import annotations
 import math
 import time
 import warnings
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable, List, Sequence
 
 import yaml
 
@@ -105,8 +105,8 @@ class SafeOmniHand:
 
     # ------------------------------------------------------------------ 构造
     @classmethod
-    def from_yaml(cls, config_path: str | Path = "config/o10_config.yaml") -> "SafeOmniHand":
-        with open(config_path, "r", encoding="utf-8") as f:
+    def from_yaml(cls, config_path: str | Path = "config/o10_config.yaml") -> SafeOmniHand:
+        with open(config_path, encoding="utf-8") as f:
             cfg = yaml.safe_load(f) or {}
         safety = cfg.get("safety", {}) or {}
         return cls(
@@ -141,19 +141,19 @@ class SafeOmniHand:
     def get_device_info(self):
         return self._hand.get_device_info()
 
-    def get_active_angles(self) -> List[float]:
+    def get_active_angles(self) -> list[float]:
         angles = [float(v) for v in self._hand.get_all_active_joint_angles()]
         return angles
 
-    def get_all_angles(self) -> List[float]:
+    def get_all_angles(self) -> list[float]:
         return [float(v) for v in self._hand.get_all_joint_angles()]
 
-    def joint_limit_violations(self, angles: Sequence[float]) -> List[str]:
+    def joint_limit_violations(self, angles: Sequence[float]) -> list[str]:
         """检查一组角度是否越界，返回可读描述（用于上机自检）。"""
         if len(angles) != self.NUM_ACTIVE_JOINTS:
             raise ValueError(f"需要 {self.NUM_ACTIVE_JOINTS} 个角度，收到 {len(angles)} 个。")
         messages = []
-        for spec, value in zip(self.joints, angles):
+        for spec, value in zip(self.joints, angles, strict=True):
             if not spec.contains(float(value)):
                 messages.append(
                     f"{spec.name}={float(value):+.4f} rad 超出 [{spec.lower:+.4f}, {spec.upper:+.4f}]"
@@ -165,7 +165,7 @@ class SafeOmniHand:
         if not self._initialized:
             raise SafetyError("请先调用 init() 初始化灵巧手。")
 
-    def _validate_target(self, target_angles: Sequence[float]) -> List[float]:
+    def _validate_target(self, target_angles: Sequence[float]) -> list[float]:
         if len(target_angles) != self.NUM_ACTIVE_JOINTS:
             raise ValueError(
                 f"O10 主动关节数量必须为 {self.NUM_ACTIVE_JOINTS}，收到 {len(target_angles)} 个。"
@@ -187,7 +187,7 @@ class SafeOmniHand:
             )
         return clamped
 
-    def set_active_angles_safe(self, target_angles: Sequence[float]) -> List[float]:
+    def set_active_angles_safe(self, target_angles: Sequence[float]) -> list[float]:
         """按限位 + 单步限幅修正后下发一次目标角（单位：弧度）。"""
         self._require_initialized()
         target = self._validate_target(target_angles)
@@ -198,8 +198,8 @@ class SafeOmniHand:
                 f"读回主动关节数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(current)}。"
             )
 
-        commands: List[float] = []
-        for index, (cur, tgt) in enumerate(zip(current, target)):
+        commands: list[float] = []
+        for index, (cur, tgt) in enumerate(zip(current, target, strict=True)):
             delta = tgt - cur
             if abs(delta) > self.max_step_rad:
                 delta = math.copysign(self.max_step_rad, delta)
@@ -219,7 +219,7 @@ class SafeOmniHand:
         target_angles: Sequence[float],
         speed_scale: float | None = None,
         timeout_s: float | None = None,
-    ) -> List[float]:
+    ) -> list[float]:
         """闭环限速移动到目标角：每周期增量 ≤ 名义速度 × 周期，且 ≤ max_step_rad。
 
         与“一次性插值下发”相比，闭环版本以读回角度为准，真机滞后时会自动慢下来，
@@ -239,13 +239,13 @@ class SafeOmniHand:
 
         start = self.get_active_angles()
         planned_cycles = max(
-            (abs(tgt - cur) / limit for cur, tgt, limit in zip(start, target, step_limits)),
+            (abs(tgt - cur) / limit for cur, tgt, limit in zip(start, target, step_limits, strict=True)),
             default=0.0,
         )
         budget = timeout_s if timeout_s is not None else planned_cycles * dt + 5.0
         deadline = time.monotonic() + budget
 
-        commands: List[float] = []
+        commands: list[float] = []
         while True:
             current = self.get_active_angles()
             if len(current) != self.NUM_ACTIVE_JOINTS:
@@ -255,7 +255,7 @@ class SafeOmniHand:
 
             commands = []
             reached = True
-            for cur, tgt, limit in zip(current, target, step_limits):
+            for cur, tgt, limit in zip(current, target, step_limits, strict=True):
                 diff = tgt - cur
                 if abs(diff) <= limit:
                     commands.append(tgt)
@@ -277,7 +277,7 @@ class SafeOmniHand:
         self,
         speed_scale: float | None = None,
         timeout_s: float | None = None,
-    ) -> List[float]:
+    ) -> list[float]:
         """平滑张开五指到全伸姿态（``[0.0] * 10``），供离场断电前使用。
 
         注意：这是“张开/复位”而不是把手指收拢的机械零位。
@@ -288,7 +288,7 @@ class SafeOmniHand:
             timeout_s=timeout_s,
         )
 
-    def return_zero(self, **kwargs) -> List[float]:
+    def return_zero(self, **kwargs) -> list[float]:
         """已废弃：语义容易误解为“收拢”，请改用 :meth:`open_pose`。"""
         warnings.warn(
             "return_zero() 已更名为 open_pose()（该动作是张开五指，不是收拢）。",

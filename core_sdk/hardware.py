@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from typing import Any, List
+from typing import Any
 
 
 def _safe_call(obj: Any, name: str, *args: Any) -> Any:
@@ -45,7 +45,7 @@ def probe_tactile(hand: Any) -> dict:
     except (TypeError, ValueError):
         count = None
 
-    serial_numbers: List[str] = []
+    serial_numbers: list[str] = []
     if count:
         for index in range(count):
             sn = _safe_call(raw, "get_sn_of_tactile_sensor", index)

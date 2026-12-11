@@ -282,8 +282,11 @@ git checkout dev/primary-a           # 以后
 git status                 # 看改了哪些文件
 git add -A
 git commit -m "feat(demo1): 完成海绵块抓取参数初版"
-git push
+git push                   # 推到自己的 dev/ 分支
 ```
+
+**`main` 受规则集保护，不能直接 push**。推完分支后到仓库网页点 **Compare & pull request** → 写清楚做了什么 → **Create pull request** → 自己点 Merge（审批数为 0）。
+如果 push 报 `protected branch`，说明你不小心切到了 main：`git switch dev/你的名字` 再推。
 
 提交信息用 `feat/fix/docs/test/chore` 开头，一句话说清做了什么。
 

@@ -53,7 +53,7 @@ def detect_once(
     height: int = 720,
     tag_size: float = 0.04,
     warmup: float = 1.0,
-) -> tuple[list[TagDetection], "object | None"]:
+) -> tuple[list[TagDetection], object | None]:
     """打开相机拍一帧并检测，返回 (检测结果, 原图)。无相机时抛 RuntimeError。"""
     _require_deps()
     import cv2

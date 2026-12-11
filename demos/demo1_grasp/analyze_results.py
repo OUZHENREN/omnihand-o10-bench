@@ -21,7 +21,7 @@ RESULTS_DIR = Path(__file__).resolve().parent / "results"
 def load_rows(paths: list[Path]) -> list[dict]:
     rows: list[dict] = []
     for path in paths:
-        with open(path, "r", encoding="utf-8-sig", newline="") as f:
+        with open(path, encoding="utf-8-sig", newline="") as f:
             for row in csv.DictReader(f):
                 row["_file"] = path.name
                 rows.append(row)
@@ -101,7 +101,7 @@ def plot(summary: dict, out: Path) -> None:
     ax.set_ylabel("success rate (%)")
     ax.set_ylim(0, 105)
     ax.set_title(f"Demo 1 grasp success (n={summary['total']})")
-    for bar, rate in zip(bars, rates):
+    for bar, rate in zip(bars, rates, strict=True):
         ax.text(bar.get_x() + bar.get_width() / 2, rate + 2, f"{rate:.0f}%", ha="center", fontsize=9)
     fig.tight_layout()
     out.parent.mkdir(parents=True, exist_ok=True)

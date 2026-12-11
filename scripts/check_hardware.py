@@ -26,7 +26,7 @@ def print_joint_table(hand: SafeOmniHand, angles: list[float]) -> list[str]:
     print(f"\n[关节] 设备读回 {len(angles)} 个主动关节角（{hand.side} 手限位表）")
     print(f"  {'#':<3}{'关节名':<22}{'当前(rad)':>11}{'下限':>10}{'上限':>10}  状态")
     problems = []
-    for index, (spec, value) in enumerate(zip(hand.joints, angles), start=1):
+    for index, (spec, value) in enumerate(zip(hand.joints, angles, strict=False), start=1):
         ok = spec.contains(value)
         if not ok:
             problems.append(

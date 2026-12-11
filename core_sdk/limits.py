@@ -16,8 +16,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 NUM_ACTIVE_JOINTS = 10
 
@@ -127,7 +127,7 @@ def clamp_to_limits(
 
     clamped: list[float] = []
     violations: list[JointClamp] = []
-    for index, (value, spec) in enumerate(zip(angles, joints)):
+    for index, (value, spec) in enumerate(zip(angles, joints, strict=True)):
         target = float(value)
         fixed = spec.clamp(target)
         clamped.append(fixed)

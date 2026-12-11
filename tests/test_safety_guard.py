@@ -64,8 +64,8 @@ def test_move_to_reaches_target_and_respects_rates(make_hand):
 
     dt = 1.0 / hand.control_hz
     limit = min(hand.max_joint_speed_rad_s * hand.speed_scale * dt, hand.max_step_rad)
-    for previous, current in zip([FLEXED] + fake.commands, fake.commands):
-        for before, after in zip(previous, current):
+    for previous, current in zip([FLEXED] + fake.commands, fake.commands, strict=False):
+        for before, after in zip(previous, current, strict=True):
             assert abs(after - before) <= limit + 1e-9
 
 
@@ -76,7 +76,7 @@ def test_move_to_keeps_every_command_inside_limits(make_hand):
         hand.move_to([2.0] * 10)
 
     for command in fake.commands:
-        for spec, value in zip(RIGHT_JOINTS, command):
+        for spec, value in zip(RIGHT_JOINTS, command, strict=True):
             assert spec.contains(value)
     assert fake.angles == pytest.approx([spec.upper for spec in RIGHT_JOINTS])
 

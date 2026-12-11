@@ -33,3 +33,6 @@ data/raw/
 *.bag
 *.db3
 *.log
+
+# 参考仓库（scripts/fetch_references.sh 拉取）
+references/

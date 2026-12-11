@@ -8,11 +8,12 @@
 | 顺序 | 文档 | 什么时候看 |
 | :--- | :--- | :--- |
 | 0 | [新人入门](onboarding.md) | 第一次上手：装 WSL、VS Code、DSH、Obsidian，跑通环境 |
-| 1 | [官方资料与模型](official.md) | 查手册、SDK 文档、URDF/MuJoCo 模型、可借鉴的开源仓库 |
-| 2 | [Demo 讲解与分工](demos.md) | 知道自己这周做什么、交付什么、怎么验收 |
-| 3 | [上机就绪清单](readiness.md) | 正式开机前逐项勾 |
-| 4 | [工作日志规范](worklogs/README.md) | 每天收工前 5 分钟写一条 |
-| 5 | [根目录 README](../README.md) | 安全红线与快速上手命令 |
+| 1 | [官方资料与模型](official.md) | 查手册、SDK 文档、URDF/MuJoCo 模型 |
+| 2 | [开源复用指南](open_source.md) | 动手前先查：官方 demo、可拉取的开源仓库、复用规则 |
+| 3 | [Demo 讲解与分工](demos.md) | 知道自己这周做什么、交付什么、怎么验收 |
+| 4 | [上机就绪清单](readiness.md) | 正式开机前逐项勾 |
+| 5 | [工作日志规范](worklogs/README.md) | 每天收工前 5 分钟写一条 |
+| 6 | [根目录 README](../README.md) | 安全红线与快速上手命令 |
 
 ## 待办：每人一份，避免冲突
 

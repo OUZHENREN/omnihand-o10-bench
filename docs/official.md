@@ -55,6 +55,8 @@
 
 ## 5. 可借鉴的开源仓库
 
+> 更完整的清单（按 Demo 分类、含许可证与官方仓库全景）见 [open_source.md](open_source.md)。
+
 | 仓库 | 链接 | 能借鉴什么 |
 | :--- | :--- | :--- |
 | MuJoCo 官方文档 | https://mujoco.readthedocs.io/ | MJCF 写法、接触参数、`mj_step` 用法 |

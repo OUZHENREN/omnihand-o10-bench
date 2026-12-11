@@ -1,59 +1,64 @@
 # 工作日志规范
 
-每天收工前花 5 分钟写一条，**写不出日志说明今天没交付**。
+每天收工前花 5 分钟写日志，**写不出日志说明今天没交付**。
 
 ## 位置与命名
 
 ```text
-docs/worklogs/YYYY-MM/YYYY-MM-DD_TYPE_TOPIC.md
+docs/worklogs/YYYY-MM/YYYY-MM-DD_WORKLOG_<主题>.md
 ```
 
-- 按月建目录，例如 `docs/worklogs/2026-12/`
-- 日期放最前面，保证按时间排序
-- `TYPE`：`WORKLOG`（日常）、`HANDOFF`（交接）、`PLAN`（计划）、`REVIEW`（评审）
-- `TOPIC`：大写英文短标识，例如 `CAN_BRINGUP`、`DEMO1_GRASP_PARAMS`
+- **一天一篇**：同一天的工作都合到一篇里，按时间分节（`## HH:MM–HH:MM 标题`）。
+- 只有**完全无关**的事（另一个项目、紧急故障）才另起文件，并在标题里写清楚。
+- 不要一天写好几篇"仓库搭建 / 骨架 / 工具"这种拆碎的日志。
 
 示例：
 
 ```text
-docs/worklogs/2026-12/2026-12-12_WORKLOG_CAN_BRINGUP.md
+docs/worklogs/2026-12/2026-12-11_WORKLOG_DAY1.md
+docs/worklogs/2026-12/2026-12-14_WORKLOG_ENV_SETUP.md
 docs/worklogs/2026-12/2026-12-19_HANDOFF_DEMO1_POSES.md
 ```
 
-## 每条日志必须写清
+`TYPE`：`WORKLOG`（日常）、`HANDOFF`（交接）、`PLAN`（计划）、`REVIEW`（评审）。
 
-1. **今天做了什么**（一句话结论）
-2. **改了哪些文件**
-3. **跑了哪些命令**（原样贴）
-4. **结果**：通过 / 失败 / 部分通过，关键数字
-5. **没做完的 / 已知限制**
-6. **是否用了真机**：没有 / 只读 / 有动作（有动作必须写明限流值）
-7. **明天第一件事**
+## 每篇必须写清
+
+1. **开头一句结论**：今天做成了什么。
+2. **时间线表**：`时间 | 事项 | 产出/commit`。
+3. **分节详情**：每个时段做了什么、关键决策与原因。
+4. **验证**：跑了哪些命令、结果如何。
+5. **真机状态**：没接 / 只读 / 有动作（有动作必须写限流值）。
+6. **限制与风险**、**下一步**。
 
 ## 模板
 
 ```markdown
-# 2026-12-12 WORKLOG CAN_BRINGUP
+# 2026-12-14 WORKLOG ENV_SETUP
 
 ## 结论
-can0 拉起成功，check_hardware 通过，触觉数量 0（标准版）。
+两人环境装好，self_check 全绿。
 
-## 改动
-- scripts/bringup_can.sh（无改动，仅验证）
+## 时间线
+| 时间 | 事项 | 产出 |
+| :--- | :--- | :--- |
+| 09:00–10:30 | 装 WSL + VS Code | — |
+| 14:00–16:00 | SDK 安装 + can0 | — |
 
-## 命令与结果
-- `./scripts/bringup_can.sh` → OK
-- `python3 scripts/check_hardware.py` → 10 关节读数正常，tactile=0
-- `pytest` → 50 passed
+## 1. 09:00–10:30 装环境
+...
+
+## 验证
+...
 
 ## 真机
 只读，无动作。
 
 ## 限制 / 风险
-`ip -details` 显示采样点 0.8/0.75，符合预期。
+...
 
-## 明天第一件事
-底座 CAD 出图，打印第一版。
+## 下一步
+...
 ```
 
 ## 约定
@@ -61,3 +66,4 @@ can0 拉起成功，check_hardware 通过，触觉数量 0（标准版）。
 - 日志用中文，命令和路径保持原文。
 - 失败也要写，尤其是"试了但不行"的方案，比成功经验更值钱。
 - 不写个人隐私、不贴密钥、不贴大段二进制内容。
+- 写完跑 `./scripts/sync_obsidian.sh` 同步到 Obsidian。

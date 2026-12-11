@@ -12,14 +12,12 @@ index_abad, index_pip, middle_pip, ring_abad, ring_pip, pinky_abad, pinky_pip）
 
 from __future__ import annotations
 
-from typing import Dict, List
-
 from core_sdk.limits import joints_for, normalize_side
 
 SIDE = "RIGHT"
 
 # 姿态名 -> 10 个主动关节角（rad）
-POSES: Dict[str, List[float]] = {
+POSES: dict[str, list[float]] = {
     # 五指全伸
     "open": [0.0] * 10,
     # 预抓握：手指微屈、拇指对掌，用于靠近物体
@@ -31,7 +29,7 @@ POSES: Dict[str, List[float]] = {
 }
 
 # 物体 -> 推荐姿态（后续按实测结果调整）
-OBJECT_POSE_HINT: Dict[str, str] = {
+OBJECT_POSE_HINT: dict[str, str] = {
     "海绵块": "power",
     "纸杯": "pinch",
     "矿泉水瓶": "power",
@@ -39,14 +37,14 @@ OBJECT_POSE_HINT: Dict[str, str] = {
 }
 
 
-def validate_pose(name: str, angles: List[float], side: str = SIDE) -> List[float]:
+def validate_pose(name: str, angles: list[float], side: str = SIDE) -> list[float]:
     """检查姿态长度与限位，越界抛 ValueError。"""
     specs = joints_for(normalize_side(side))
     if len(angles) != len(specs):
         raise ValueError(f"姿态 {name!r} 需要 {len(specs)} 个关节，实际 {len(angles)} 个")
 
     problems = []
-    for spec, value in zip(specs, angles):
+    for spec, value in zip(specs, angles, strict=True):
         if not spec.contains(float(value)):
             problems.append(
                 f"{spec.name}={float(value):+.3f} 超出 [{spec.lower:+.3f}, {spec.upper:+.3f}]"
@@ -56,14 +54,14 @@ def validate_pose(name: str, angles: List[float], side: str = SIDE) -> List[floa
     return [float(v) for v in angles]
 
 
-def get_pose(name: str, side: str = SIDE) -> List[float]:
+def get_pose(name: str, side: str = SIDE) -> list[float]:
     """按名字取姿态（已是校验过的副本）。"""
     if name not in POSES:
         raise KeyError(f"未知姿态 {name!r}，可选：{', '.join(POSES)}")
     return validate_pose(name, POSES[name], side=side)
 
 
-def all_poses(side: str = SIDE) -> Dict[str, List[float]]:
+def all_poses(side: str = SIDE) -> dict[str, list[float]]:
     return {name: validate_pose(name, values, side=side) for name, values in POSES.items()}
 
 

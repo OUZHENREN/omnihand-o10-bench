@@ -84,7 +84,7 @@ def _side_from_config(config_path: str) -> str:
     path = Path(config_path)
     if not path.exists():
         return "RIGHT"
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f) or {}
     return normalize_side(cfg.get("hand_type", "RIGHT"))
 

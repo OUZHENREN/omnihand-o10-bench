@@ -8,6 +8,8 @@
 | :--- | :--- |
 | `poses.py` | 抓握姿态库（open / pre_grasp / pinch / power），导入时按官方限位校验 |
 | `grasp_demo.py` | 最小闭环：张开 → 预抓握 → 闭合 → 保持 → 张开，可写 CSV |
+| `sweep_grasp.py` | **参数扫描**：在预抓握与目标姿态之间按深度逐档闭合，逐次记录成功率 |
+| `analyze_results.py` | 汇总 CSV → 成功率表 + 柱状图 |
 | `results/` | 抓取记录（CSV）与失败案例 |
 
 ## 用法
@@ -21,6 +23,10 @@ python3 demos/demo1_grasp/grasp_demo.py --object 海绵块 --yes --hold 1.5 --re
 
 # 3. 指定姿态（跳过推荐）
 python3 demos/demo1_grasp/grasp_demo.py --pose pinch --yes
+
+# 4. 深度扫描（找"刚好不塌/不滑"的那一档）
+python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 1.0
+python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 --object 海绵块 --yes --record
 ```
 
 ## 姿态库（起始值，需真机微调）

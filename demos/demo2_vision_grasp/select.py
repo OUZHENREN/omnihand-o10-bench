@@ -7,9 +7,9 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence
 
 import yaml
 
@@ -34,7 +34,7 @@ class GraspChoice:
 
 def load_tag_map(path: str | Path) -> dict:
     """读取 tag_map.yaml，返回 {"default_pose": str, "tags": {int: {...}}}。"""
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
     tags = {}
     for raw_id, entry in (data.get("tags") or {}).items():

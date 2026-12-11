@@ -21,8 +21,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-DEFAULT_MODEL = REPO_ROOT / "assets" / "omnihand_description" / "mjcf" / "omnihand_right.xml"
-DEFAULT_SCENE = REPO_ROOT / "assets" / "omnihand_description" / "mjcf" / "scene.xml"
+MJCF_DIR = REPO_ROOT / "assets" / "omnihand_description" / "mjcf"
+# 官方 omnihand_right.xml 里 <include file="omnihand_asset.xml"/> 被注释掉了，
+# 单独加载会报 "unknown default class name"；scene.xml 会正确组合左右手与资产。
+DEFAULT_SCENE = MJCF_DIR / "scene.xml"
+DEFAULT_MODEL = DEFAULT_SCENE
 
 
 def static_report(path: Path) -> int:
@@ -50,7 +53,13 @@ def mujoco_report(path: Path) -> int:
         print("提示：加 --static 可以只做 XML 结构检查。", file=sys.stderr)
         return 1
 
-    model = mujoco.MjModel.from_xml_path(str(path))
+    try:
+        model = mujoco.MjModel.from_xml_path(str(path))
+    except ValueError as exc:
+        print(f"❌ 加载失败：{exc}", file=sys.stderr)
+        print("   官方 omnihand_right.xml 的 asset include 被注释，单独加载会缺默认类；"
+              "请用 scene.xml（默认）或 --scene。", file=sys.stderr)
+        return 1
     print(f"[MuJoCo] {path}")
     print(f"  nq(位置自由度)={model.nq}  nv(速度自由度)={model.nv}  nu(执行器)={model.nu}  njnt={model.njnt}")
     print(f"  timestep={model.opt.timestep}  gravity={model.opt.gravity}")
@@ -76,7 +85,12 @@ def open_viewer(path: Path) -> int:
         print(f"需要 mujoco 与图形界面：{exc}", file=sys.stderr)
         return 1
 
-    model = mujoco.MjModel.from_xml_path(str(path))
+    try:
+        model = mujoco.MjModel.from_xml_path(str(path))
+    except ValueError as exc:
+        print(f"❌ 加载失败：{exc}", file=sys.stderr)
+        print("   请用 scene.xml（默认）加载。", file=sys.stderr)
+        return 1
     data = mujoco.MjData(model)
     print("打开 MuJoCo 窗口，关闭窗口退出。")
     with mujoco.viewer.launch_passive(model, data) as viewer:

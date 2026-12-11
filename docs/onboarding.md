@@ -355,6 +355,9 @@ python3 scripts/open_pose.py    # 张开五指，慢速、安全
 | VS Code 左下角不是 WSL | 从 Ubuntu 终端 `code .` 打开，而不是从 Windows 里点开文件夹 |
 | WSL 时间不对导致 git 报错 | `sudo hwclock -s` |
 | `dsh` 命令找不到 | Node 没装或 `npm i -g` 没成功，重看第 4 节 |
+| MuJoCo 报 `unknown default class name` | 官方右手 XML 的 asset include 被注释，改用 `sim/load_model.py`（默认加载 scene.xml） |
+| MuJoCo 开窗黑屏/失败 | WSLg 没起来：Windows 端 `wsl --update` 后重启；或先跑无窗口的 `--static` |
+| AMD 显卡能不能跑 MuJoCo | 能。MuJoCo 吃 CPU，图形用 WSLg/EGL，不需要 CUDA；训练类任务放 NVIDIA 机器 |
 
 ---
 

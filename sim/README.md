@@ -15,6 +15,24 @@
 2. 核对并输出《真机与 MuJoCo 关节 ID / 角度映射表》，确认关节正负方向与限位一致。
 3. 在场景里加一张桌面和一块棱柱刚体，先让手指能稳定碰到物体（Demo 3 的前置）。
 
+## 加载与可视化
+
+```bash
+python3 sim/load_model.py            # 打印 nq/nv/nu 与关节表（需要 pip install mujoco）
+python3 sim/load_model.py --static   # 只用 XML 解析，不装 MuJoCo 也能跑
+python3 sim/load_model.py --viewer   # 打开可视化窗口（WSLg 下可用）
+```
+
+注意：官方 `omnihand_right.xml` 里 `<include file="omnihand_asset.xml"/>` 被注释掉了，
+**单独加载会报 `unknown default class name`**；请用 `scene.xml`（加载器默认值）或 `--scene`。
+scene 里同时有左右手，`nq=32`；只看右手时用 joint 名过滤即可。
+
+### 本机实测（AMD RX 550 + WSL2）
+
+- CPU 仿真正常；窗口可通过 WSLg 打开（`--viewer` 能起窗）。
+- 离屏渲染可用（默认 EGL），出图正常。
+- 不需要 CUDA；PyTorch 训练请放到有 NVIDIA 显卡的机器（高源 3060 / 冯连鹏 5060）。
+
 ## 已有工具：URDF 限位一致性校验
 
 上真机前先跑（纯标准库解析，不需要 MuJoCo）：

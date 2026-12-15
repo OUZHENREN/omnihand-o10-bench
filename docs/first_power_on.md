@@ -308,3 +308,66 @@ XT30 外壳是**非对称防呆**结构，**只有一个方向能插进去**：
 4. 手必须固定，周围 30 cm 无人。
 5. 首次动作只用 `--speed-scale 0.5`，且必须经 `SafeOmniHand`。
 6. 离场先 `open_pose.py`，再断电。
+---
+
+## 附录 B：WSL 里看不到 `/dev/ttyACM0` 怎么办
+
+**症状**：Windows 设备管理器里能看到「USB 串行设备 (COMx)」，但 WSL 里 `ls /dev/ttyACM*` 什么都没有。
+
+**原因**：WSL2 不会自动把 USB 串口设备透传进来（`lsusb` 在 WSL 里默认是空的）。需要用
+**usbipd-win** 把设备"挂"到 WSL。
+
+### B.1 先确认设备在 Windows 侧
+
+Windows PowerShell：
+
+```powershell
+Get-PnpDevice -Class Ports -PresentOnly | Format-Table Status,FriendlyName,InstanceId
+```
+
+若看到类似 `USB 串行设备 (COM11)` / `VID_0483&PID_5740`（ST 虚拟串口），说明手已枚举，只是没进 WSL。
+
+### B.2 安装 usbipd-win（Windows，管理员）
+
+```powershell
+winget install --interactive --exact dorssel.usbipd-win
+```
+
+装完**重开一个 PowerShell**，验证：
+
+```powershell
+usbipd list
+```
+
+### B.3 把设备挂到 WSL
+
+```powershell
+# 找到 VID 0483 / PID 5740 那一行的 BUSID（形如 3-2）
+usbipd bind --busid 3-2          # 管理员，只需做一次
+usbipd attach --wsl --busid 3-2  # 每次重新插拔或重启 WSL 后都要做
+```
+
+挂上之后回到 WSL：
+
+```bash
+ls -l /dev/ttyACM*     # 应出现 /dev/ttyACM0
+```
+
+### B.4 用完恢复
+
+```powershell
+usbipd detach --busid 3-2
+```
+
+### B.5 常见问题
+
+| 现象 | 原因 | 处理 |
+| :--- | :--- | :--- |
+| `usbipd list` 没有设备 | 驱动没装好/线是充电线 | 换线、换口，再看设备管理器 |
+| `attach` 报 `device busy` | Windows 侧程序占用（串口助手等） | 关掉占用程序再挂 |
+| attach 后还是没 `/dev/ttyACM*` | WSL 内核缺 `cdc_acm` | `wsl --update` 后重试 |
+| 挂载后 Windows 的 COM 口消失 | 正常：设备被独占转给 WSL | 用完 `detach` 即恢复 |
+
+> 临时替代方案：Windows 侧也能跑同一套 SDK（官方有 win_x64 包），
+> 用 `create_hand_by_usb(uart_port="COM11")` 先验证手能否动；
+> 但项目主线仍在 WSL，验证完尽快切回。

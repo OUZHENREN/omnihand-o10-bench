@@ -17,7 +17,7 @@
 
 | 仓库 | 链接 | 说明 |
 | :--- | :--- | :--- |
-| SDK（C++ / Python / ROS 2） | https://github.com/AgibotTech/agilink_omnihand_sdk | 由 `scripts/setup_env.sh` 拉到 `third_party/`，不入库 |
+| SDK（C++ / Python / ROS 2） | https://github.com/AgibotTech/agilink_omnihand_sdk | **安装见 [sdk_install.md](sdk_install.md)**；用 Release 压缩包（76 MB），不要 clone 整仓（2 GB） |
 | 机器人描述（URDF / MJCF / STL） | https://github.com/AgibotTech/agilink_omnihand_description | **已整包入库**到 `assets/omnihand_description/` |
 | 上位机工具箱（GUI） | https://github.com/AgibotTech/agilink_omnihand_toolbox | 快速验证、看曲线、手势测试，适合排查问题 |
 

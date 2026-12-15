@@ -24,7 +24,7 @@
 | WSL2 + Ubuntu 24.04 | ⬜ | `wsl -l -v`，见 `docs/onboarding.md` |
 | 仓库在 WSL 家目录 | ⬜ | `~/omnihand-o10-bench`，不要在 `/mnt/e` |
 | `.venv` + 依赖 | ⬜ | `./scripts/setup_env.sh && source .venv/bin/activate` |
-| 官方 `omnihand` Python 包 | ⬜ | 按 SDK 的 `README_zh_cn.md` 装 linux/x64 包 + `sudo ./setup_udev.sh` |
+| 官方 `omnihand` Python 包 | ⬜ | `./scripts/setup_env.sh` 自动下载 v1.1.13 并装 wheel；见 [sdk_install.md](sdk_install.md) |
 | `can0` 能拉起 | ⬜ | `./scripts/bringup_can.sh` → `ip -details link show can0` |
 | 只读自检 | ⬜ | `python3 scripts/check_hardware.py`（应打印 10 关节 + tactile=0） |
 | 单测 | ⬜ | `pytest`（当前 52 项，新增后 60+） |

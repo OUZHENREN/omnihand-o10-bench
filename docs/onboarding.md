@@ -117,7 +117,10 @@ cd omnihand-o10-bench
 
 如果仓库以后改成私有，需要 GitHub 登录：第一次 `git push` 时 VS Code 会弹窗让你授权，跟着点就行。
 
-### 2.2 一键初始化项目环境
+### 2.2 一键初始化项目环境（含下载官方 SDK）
+
+> 官方 SDK 约 76 MB，脚本会自动下载发布包并安装 Python 包。
+> 手动步骤与排错见 [sdk_install.md](sdk_install.md)。
 
 ```bash
 ./scripts/setup_env.sh

@@ -55,6 +55,36 @@ def probe_tactile(hand: Any) -> dict:
     return {"count": count, "serial_numbers": serial_numbers, "has_tactile": has_tactile}
 
 
+def reported_hand_type(device_info: Any) -> str | None:
+    """从设备信息里取“Hand Type”字段（设备自报的左右手）。
+
+    返回 ``None`` 表示设备信息里没有该字段；返回 ``"UNKNOWN"`` 表示字段存在但未填写。
+    """
+    if device_info is None:
+        return None
+    text = str(device_info)
+    marker = "Hand Type:"
+    if marker not in text:
+        return None
+    tail = text.split(marker, 1)[1].strip()
+    value = tail.splitlines()[0].strip() if tail else ""
+    return value.upper() if value else None
+
+
+def hand_type_verdict(reported: str | None, configured: str) -> tuple[bool, str]:
+    """判断设备自报手型是否与配置一致。返回 (是否一致, 说明)。"""
+    if reported is None:
+        return True, "设备未提供手型字段，无法核对（请对照机身铭牌）"
+    if reported in ("UNKNOWN", "NONE", ""):
+        return False, (
+            f"设备未上报手型（{reported}）。已按配置使用 {configured}，"
+            "请以实物/铭牌核对左右手，配反会导致限位方向相反"
+        )
+    if reported != configured:
+        return False, f"设备自报 {reported}，与配置 {configured} 不一致，必须先改配置再上机"
+    return True, f"设备自报 {reported}，与配置一致"
+
+
 def tactile_verdict(info: dict) -> str:
     """把探测结果翻译成人话。"""
     count = info.get("count")

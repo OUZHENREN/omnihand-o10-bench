@@ -1,6 +1,12 @@
 """omnihand-o10-bench 核心封装层。"""
 
-from .hardware import probe_product_type, probe_tactile, tactile_verdict
+from .hardware import (
+    hand_type_verdict,
+    probe_product_type,
+    probe_tactile,
+    reported_hand_type,
+    tactile_verdict,
+)
 from .limits import (
     JOINTS_BY_SIDE,
     NUM_ACTIVE_JOINTS,
@@ -25,5 +31,7 @@ __all__ = [
     "normalize_side",
     "probe_product_type",
     "probe_tactile",
+    "reported_hand_type",
     "tactile_verdict",
+    "hand_type_verdict",
 ]

@@ -69,3 +69,40 @@ def test_probe_unwraps_raw_attribute():
 def test_product_type_probe_falls_back_to_none():
     assert probe_product_type(LegacyHand()) is None
     assert probe_product_type(NonTactileHand()) == 1
+
+
+def test_reported_hand_type_parses_value():
+    from core_sdk.hardware import reported_hand_type
+
+    info = {"Hand Type: RIGHT": None} if False else "Hand Type: RIGHT\nActive DoF: 10"
+    assert reported_hand_type(info) == "RIGHT"
+
+
+def test_reported_hand_type_missing_field_returns_none():
+    from core_sdk.hardware import reported_hand_type
+
+    assert reported_hand_type("Active DoF: 10") is None
+    assert reported_hand_type(None) is None
+
+
+def test_hand_type_verdict_flags_unknown():
+    from core_sdk.hardware import hand_type_verdict
+
+    ok, msg = hand_type_verdict("UNKNOWN", "RIGHT")
+    assert ok is False
+    assert "未上报手型" in msg
+
+
+def test_hand_type_verdict_flags_mismatch():
+    from core_sdk.hardware import hand_type_verdict
+
+    ok, msg = hand_type_verdict("LEFT", "RIGHT")
+    assert ok is False
+    assert "不一致" in msg
+
+
+def test_hand_type_verdict_accepts_match_and_absent():
+    from core_sdk.hardware import hand_type_verdict
+
+    assert hand_type_verdict("RIGHT", "RIGHT")[0] is True
+    assert hand_type_verdict(None, "RIGHT")[0] is True

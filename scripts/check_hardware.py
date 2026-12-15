@@ -16,8 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core_sdk import (  # noqa: E402
     SafeOmniHand,
+    hand_type_verdict,
     probe_product_type,
     probe_tactile,
+    reported_hand_type,
     tactile_verdict,
 )
 
@@ -69,8 +71,14 @@ def main() -> int:
         return 1
 
     print("\n✅ SocketCAN 初始化成功")
-    print(f"[厂商] {hand.get_vendor_info()}")
-    print(f"[设备] {hand.get_device_info()}")
+    vendor_info = hand.get_vendor_info()
+    device_info = hand.get_device_info()
+    print(f"[厂商] {vendor_info}")
+    print(f"[设备] {device_info}")
+
+    reported = reported_hand_type(device_info)
+    hand_type_ok, hand_type_msg = hand_type_verdict(reported, hand.side)
+    print(f"[手型] {hand_type_msg}")
     product_type = probe_product_type(hand)
     if product_type is not None:
         print(f"[机型] product_type={product_type}")
@@ -85,14 +93,17 @@ def main() -> int:
         print(f"       序列号: {tactile['serial_numbers']}")
     print(f"       结论: {tactile_verdict(tactile)}")
 
-    print("\n[提示] 请同时核对设备信息中的左右手字段与机身铭牌；读回角度若普遍越界，"
-          "优先怀疑 hand_type 配反或关节映射不一致。")
+    print("\n[提示] 读回角度若普遍越界，优先怀疑 hand_type 配反或关节映射不一致。")
 
-    if problems:
+    if problems or not hand_type_ok:
         print("\n⚠️ 检测到越界关节：", file=sys.stderr)
         for item in problems:
             print(f"   - {item}", file=sys.stderr)
         return 2
+
+    if not hand_type_ok:
+        print(f"\n⚠️ 手型待人工确认：{hand_type_msg}", file=sys.stderr)
+        return 3
 
     print("\n✅ 自检通过（未驱动任何电机）")
     return 0

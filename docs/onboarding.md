@@ -303,7 +303,13 @@ git push                   # 推到自己的 dev/ 分支
 2. CAN-FD 适配器 USB 插电脑，CAN_H 接 CAN_H、CAN_L 接 CAN_L（接反了完全没反应）。
 3. 确认 `hand_device_id`（默认 1）和左右手配置 `config/o10_config.yaml`。
 
-### 7.2 拉起 can0
+### 7.2 确认你的 CAN 适配器类型
+
+- **ZLG USBCANFD**：把 `config/o10_config.yaml` 的 `connection` 改成 `zlgcan`，跳过 `can0`
+  （见 [sdk_install.md](sdk_install.md#25-两种连接方式看你的-can-盒是哪种)）。
+- **SocketCAN 类**：继续下一步拉起 `can0`。
+
+### 7.3 拉起 can0
 
 ```bash
 ./scripts/bringup_can.sh
@@ -317,7 +323,7 @@ git push                   # 推到自己的 dev/ 分支
 ip -details link show can0     # 应看到 UP 和 can-fd 参数
 ```
 
-### 7.3 只读自检（不动机器）
+### 7.4 只读自检（不动机器）
 
 ```bash
 python3 scripts/check_hardware.py
@@ -326,7 +332,7 @@ python3 scripts/check_hardware.py
 它会打印：厂商信息、设备信息、10 个关节角、**触觉传感器数量**（我们这只右手是标准版，应为 0）。
 如果初始化失败，先查：电源是否 24 V、`can0` 是否 UP、CAN_H/L 是否接反。
 
-### 7.4 第一次让它动
+### 7.5 第一次让它动
 
 ```bash
 python3 scripts/open_pose.py    # 张开五指，慢速、安全
@@ -334,7 +340,7 @@ python3 scripts/open_pose.py    # 张开五指，慢速、安全
 
 确认手周围没人、底座固定后再执行。
 
-### 7.5 离场
+### 7.6 离场
 
 `open_pose.py` → 关电源 → 拔 USB → `git push` → 群里打卡。
 

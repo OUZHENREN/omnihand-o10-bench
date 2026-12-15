@@ -42,12 +42,18 @@ def print_joint_table(hand: SafeOmniHand, angles: list[float]) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="OmniHand 2025 (O10) 只读硬件自检")
     parser.add_argument("--config", default="config/o10_config.yaml", help="配置文件路径")
+    parser.add_argument(
+        "--connection",
+        default=None,
+        choices=["socketcan", "zlgcan"],
+        help="覆盖配置里的连接方式（zlgcan = ZLG USB-CANFD 用户态库，无需 can0）",
+    )
     args = parser.parse_args()
 
-    hand = SafeOmniHand.from_yaml(args.config)
+    hand = SafeOmniHand.from_yaml(args.config, connection=args.connection)
     print(f"[配置] {Path(args.config).resolve()}")
-    print(f"        hand_type={hand.side}, can_interface={hand.can_interface}, "
-          f"hand_device_id={hand.hand_device_id}")
+    print(f"        hand_type={hand.side}, connection={hand.connection}, "
+          f"can_interface={hand.can_interface}, hand_device_id={hand.hand_device_id}")
     print(f"        control_hz={hand.control_hz:g}, speed_scale={hand.speed_scale:g}, "
           f"max_step_rad={hand.max_step_rad:g}")
 

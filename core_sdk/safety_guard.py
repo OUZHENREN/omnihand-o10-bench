@@ -41,6 +41,9 @@ else:  # pragma: no cover - 取决于环境
     _IMPORT_ERR = None
 
 
+SUPPORTED_CONNECTIONS = frozenset({"socketcan", "zlgcan"})
+
+
 class SafetyError(RuntimeError):
     """安全层拒绝执行：继续下发会有撞限位/超速风险。"""
 
@@ -63,6 +66,9 @@ class SafeOmniHand:
         control_hz: float = 50.0,
         speed_scale: float = 1.0,
         max_joint_speed_rad_s: float = DEFAULT_MAX_JOINT_SPEED,
+        connection: str = "socketcan",
+        canfd_device_id: int = 0,
+        canfd_channel_id: int = 0,
         hand: object | None = None,
         sleep: Callable[[float], None] | None = None,
     ) -> None:
@@ -84,6 +90,13 @@ class SafeOmniHand:
 
         self.hand_device_id = int(hand_device_id)
         self.can_interface = str(can_interface)
+        self.connection = str(connection).strip().lower()
+        if self.connection not in SUPPORTED_CONNECTIONS:
+            raise ValueError(
+                f"connection 仅支持 {sorted(SUPPORTED_CONNECTIONS)}，收到 {connection!r}"
+            )
+        self.canfd_device_id = int(canfd_device_id)
+        self.canfd_channel_id = int(canfd_channel_id)
         self._sleep = sleep if sleep is not None else time.sleep
         self._initialized = False
 
@@ -93,19 +106,35 @@ class SafeOmniHand:
 
         if OmniHand2025 is None:
             raise SafetyError(
-                "未找到 omnihand Python 包，请先安装 third_party/agilink_omnihand_sdk。"
+                "未找到 omnihand Python 包，请先安装官方 SDK（见 docs/sdk_install.md）。"
             ) from _IMPORT_ERR
 
         ht = HandType.RIGHT if self.side == "RIGHT" else HandType.LEFT
-        self._hand = OmniHand2025.create_hand_socketcan(
-            hand_type=ht,
+        self._hand = self._create_hand(ht)
+
+    def _create_hand(self, hand_type):
+        """按配置选择连接方式：SocketCAN（can0）或 ZLG USB-CANFD（用户态库）。"""
+        if self.connection == "zlgcan":
+            return OmniHand2025.create_hand_by_zlgcan(
+                hand_type=hand_type,
+                hand_device_id=self.hand_device_id,
+                canfd_device_id=self.canfd_device_id,
+                canfd_channel_id=self.canfd_channel_id,
+            )
+        return OmniHand2025.create_hand_socketcan(
+            hand_type=hand_type,
             hand_device_id=self.hand_device_id,
             can_interface=self.can_interface,
         )
 
     # ------------------------------------------------------------------ 构造
     @classmethod
-    def from_yaml(cls, config_path: str | Path = "config/o10_config.yaml") -> SafeOmniHand:
+    def from_yaml(
+        cls,
+        config_path: str | Path = "config/o10_config.yaml",
+        *,
+        connection: str | None = None,
+    ) -> SafeOmniHand:
         with open(config_path, encoding="utf-8") as f:
             cfg = yaml.safe_load(f) or {}
         safety = cfg.get("safety", {}) or {}
@@ -119,6 +148,9 @@ class SafeOmniHand:
             max_joint_speed_rad_s=safety.get(
                 "max_joint_speed_rad_s", DEFAULT_MAX_JOINT_SPEED
             ),
+            connection=connection or cfg.get("connection", "socketcan"),
+            canfd_device_id=cfg.get("canfd_device_id", 0),
+            canfd_channel_id=cfg.get("canfd_channel_id", 0),
         )
 
     # -------------------------------------------------------------- 只读接口

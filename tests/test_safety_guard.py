@@ -121,3 +121,35 @@ def test_move_to_times_out_when_joint_never_moves():
 
     with pytest.raises(SafetyError, match="超时"):
         hand.move_to([0.5] + [0.0] * 9, timeout_s=0.05)
+
+
+def test_invalid_connection_is_rejected():
+    with pytest.raises(ValueError, match="connection"):
+        SafeOmniHand(hand_type="RIGHT", hand=object(), connection="rs485")
+
+
+def test_zlgcan_connection_calls_zlg_factory(monkeypatch):
+    calls = {}
+
+    class FakeSDK:
+        @staticmethod
+        def create_hand_by_zlgcan(**kwargs):
+            calls.update(kwargs)
+            return "zlg-hand"
+
+    import core_sdk.safety_guard as sg
+
+    monkeypatch.setattr(sg, "OmniHand2025", FakeSDK)
+    monkeypatch.setattr(sg, "HandType", type("HT", (), {"RIGHT": "R", "LEFT": "L"}))
+
+    hand = SafeOmniHand(
+        hand_type="RIGHT", connection="zlgcan", canfd_device_id=1, canfd_channel_id=0
+    )
+    assert hand._hand == "zlg-hand"
+    assert calls["canfd_device_id"] == 1
+    assert calls["hand_type"] == "R"
+
+
+def test_socketcan_is_the_default_connection(make_hand):
+    hand, _fake = make_hand()
+    assert hand.connection == "socketcan"

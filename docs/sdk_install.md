@@ -93,6 +93,26 @@ sudo ./setup_udev.sh         # ⚠️ 先插上 CAN 适配器再跑，脚本按�
 # 然后注销并重新登录（或重启 WSL：在 Windows 执行 wsl --shutdown）
 ```
 
+## 2.5 两种连接方式（看你的 CAN 盒是哪种）
+
+| 适配器 | 配置 `connection` | 需要做什么 |
+| :--- | :--- | :--- |
+| **ZLG USBCANFD**（100U-mini / 100U / 200U） | `zlgcan` | 无需 `can0`、无需 root；wheel 里已带 `libusbcanfd.so`。首次插上后跑一次 `sudo ./setup_udev.sh` 给 USB 权限 |
+| 任何有 SocketCAN 驱动的 CAN 卡 | `socketcan` | 先 `./scripts/bringup_can.sh` 拉起 `can0`，操作 `can0` 需要权限 |
+
+改 `config/o10_config.yaml`：
+
+```yaml
+connection: zlgcan     # 或 socketcan
+canfd_channel_id: 0    # 200U 双通道：0/1；100U 恒为 0
+```
+
+临时切换不改文件：
+
+```bash
+python3 scripts/check_hardware.py --connection zlgcan
+```
+
 ## 3. 接上硬件之后的顺序
 
 ```bash

@@ -61,6 +61,26 @@ product_type  : 0
 - 尚未执行任何运动；首次动作前需确认手周围无人、限流 1.50 A。
 - USB 直连是过渡方案，CAN 模块到货后要切换并重新自检。
 
+## 团队同步（队友如何快速复现今天的初始化）
+
+Git 仓库**只带代码、配置、脚本、文档、模型资产**（125 个受控文件）；
+`.venv/`、`third_party/`（SDK 压缩包与解包）、`references/` 均在 `.gitignore` 中，**不会随 git 同步**。
+
+所以队友的"快速初始化"不是拷贝 SDK 目录，而是：
+
+```bash
+git clone https://github.com/OUZHENREN/omnihand-o10-bench.git
+cd omnihand-o10-bench && git switch main && git pull
+./scripts/setup_env.sh          # 自动下载 SDK v1.1.13 + 装 wheel + 建 .venv
+source .venv/bin/activate && pytest
+```
+
+再做三件只有本机能做的事：`usermod -aG dialout`、`usbipd attach`、接线限流 1.50 A。
+完整步骤见 `docs/first_power_on.md` 附录 C。
+
+**对照基线**（负责人机器实测）：HW 3.0.0.0 / SW 1.2.7.0 / 24.000 V / 触觉 0 / 右手。
+队友机器上这四项应一致，不一致先停下排查。
+
 ## 当天收尾
 
 - 当日 **未做任何运动测试**：USB 线已拔除，`open_pose` 顺延到下次上机。

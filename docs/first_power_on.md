@@ -300,6 +300,69 @@ XT30 外壳是**非对称防呆**结构，**只有一个方向能插进去**：
 
 ---
 
+## 附录 C：队友机器快速复现（负责人验证过后照做）
+
+前提：负责人已经把最新代码推到 `main`（含 USB 连接支持与本文档）。
+
+> **Git 里不含 `.venv` 和 SDK 压缩包**（两者都在 `.gitignore` 里）。
+> 所以队友不是"拷贝"SDK，而是**一条命令重新下载安装**——这样不会因为二进制差异出怪问题。
+
+### C.1 拉代码 + 装环境（约 5–8 分钟，看网速）
+
+```bash
+cd ~
+git clone https://github.com/OUZHENREN/omnihand-o10-bench.git
+cd omnihand-o10-bench
+git switch main && git pull
+
+./scripts/setup_env.sh          # 系统依赖 + .venv + 依赖 + SDK v1.1.13 + wheel
+source .venv/bin/activate
+pytest                          # 应全部通过
+```
+
+### C.2 设备权限（一次性，需要 sudo）
+
+```bash
+sudo usermod -aG dialout $USER
+sudo apt install -y can-utils usbutils
+```
+
+然后 `wsl --shutdown`，重开 WSL 使组生效。
+
+### C.3 让 WSL 看见 Type-C 设备
+
+Windows PowerShell：
+
+```powershell
+usbipd list                       # 找 VID 0483 / PID 5740
+usbipd bind --busid 1-4           # 管理员，只需一次
+usbipd attach --wsl --busid 1-4   # 每次重启 WSL / 重插线都要跑
+```
+
+### C.4 上电与自检（按本文第 1–7 节做接线与限流）
+
+```bash
+ls -l /dev/ttyACM*
+python3 scripts/check_hardware.py --connection usb
+```
+
+期望：`Supply Voltage: 24000mV`、10 个关节 OK、**触觉数量 0**、手型人工确认为右手。
+
+### C.5 负责人已实测的基线（队友对照用）
+
+| 项 | 值 |
+| :--- | :--- |
+| 型号 | OmniHand 2025（右手，标准非触觉版） |
+| 序列号 | `AHB6RUJIKX2512200268` |
+| 硬件 / 软件版本 | `3.0.0.0` / `1.2.7.0` |
+| 电源 | 24.000 V，限流 1.50 A，待机 ≈0.20 A |
+| 触觉传感器 | 0 |
+
+> 队友的序列号可能不同（那是另一只手/另一批次），但**型号、版本、触觉数量、电压**应当一致。
+> 任何一项对不上，先停下发群里，不要直接上电动作。
+
+---
+
 ## 11. 安全红线（打印贴工位）
 
 1. **24 V / 1.50 A 限流**，每次上电前空载确认。

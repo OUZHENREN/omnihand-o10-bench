@@ -31,7 +31,9 @@ echo "[2/3] 规划类文档 → ${VAULT}/规划/"
 cp -f "${REPO_ROOT}/docs/demos.md"        "${VAULT}/规划/项目排期与Demo分工.md"
 cp -f "${REPO_ROOT}/docs/readiness.md"    "${VAULT}/规划/上机就绪清单.md"
 cp -f "${REPO_ROOT}/docs/GIT_WORKFLOW.md" "${VAULT}/规划/Git协作规范.md"
-cp -f "${REPO_ROOT}/docs/todos/lead.md"   "${VAULT}/规划/负责人待办.md"
+cp -f "${REPO_ROOT}/docs/todos/lead.md"       "${VAULT}/规划/负责人待办.md"
+cp -f "${REPO_ROOT}/docs/first_power_on.md"  "${VAULT}/规划/首次上电与接线.md"
+cp -f "${REPO_ROOT}/docs/sdk_install.md"     "${VAULT}/规划/官方SDK安装.md"
 
 echo "[3/3] 生成索引 → ${VAULT}/00_索引.md"
 cat > "${VAULT}/00_索引.md" <<'EOF'

@@ -87,6 +87,7 @@ pytest
 - [docs/open_source.md](docs/open_source.md)：**复用指南**（官方 demo 索引、可拉取仓库、防重复造轮子规则）
 - [docs/demos.md](docs/demos.md)：Demo 1–4 讲解、排期与两人分工
 - [docs/readiness.md](docs/readiness.md)：上机就绪清单（硬件/环境/协作/安全）
+- [docs/first_power_on.md](docs/first_power_on.md)：**首次上电与接线**（USB 过渡 → CAN-FD）
 - [docs/worklogs/](docs/worklogs/README.md)：工作日志规范与每日记录（`./scripts/sync_obsidian.sh` 同步到 Obsidian）
 - [docs/todos/](docs/todos/)：每人一份待办（负责人 / 高源 / 冯连鹏），避免同文件冲突
 - [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)：分支、PR 与冲突处理

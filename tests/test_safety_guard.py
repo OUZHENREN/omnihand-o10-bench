@@ -150,6 +150,25 @@ def test_zlgcan_connection_calls_zlg_factory(monkeypatch):
     assert calls["hand_type"] == "R"
 
 
+def test_usb_connection_calls_usb_factory(monkeypatch):
+    calls = {}
+
+    class FakeSDK:
+        @staticmethod
+        def create_hand_by_usb(**kwargs):
+            calls.update(kwargs)
+            return "usb-hand"
+
+    import core_sdk.safety_guard as sg
+
+    monkeypatch.setattr(sg, "OmniHand2025", FakeSDK)
+    monkeypatch.setattr(sg, "HandType", type("HT", (), {"RIGHT": "R", "LEFT": "L"}))
+
+    hand = SafeOmniHand(hand_type="RIGHT", connection="usb", uart_port="/dev/ttyACM1")
+    assert hand._hand == "usb-hand"
+    assert calls["uart_port"] == "/dev/ttyACM1"
+
+
 def test_socketcan_is_the_default_connection(make_hand):
     hand, _fake = make_hand()
     assert hand.connection == "socketcan"

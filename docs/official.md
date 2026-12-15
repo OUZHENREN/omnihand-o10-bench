@@ -9,6 +9,9 @@
 | 产品参数页（中英） | https://agibot.com/products/OmniHand_O10 | 两型号参数对比：标准版 vs 触觉版、开合时间 0.7 s、24 V / 峰值 3.5 A |
 | 产品手册 / 下载中心 | https://agibot.com/DOCS/manuals | 使用说明书、规格书 PDF |
 | 中文官网 | https://www.agibot.com.cn/ | 中文资料入口 |
+| 官方文档中心（OS 下载） | https://www.agibot.com/DOCS/OS/omnihand | 固件/软件/手册下载入口 |
+| AGILINK 产品页（O10） | https://www.agilink-ai.com/OmniHand/14.html | 产品规格与资料 |
+| AGILINK 灵巧手系列 | https://www.agilink-ai.com/omni-hand3.html | 系列对比 |
 
 **型号区别（重要）**：官方同时销售 **OmniHand 2025（标准版，无触觉）** 和 **OmniHand 2025 w/Tactile（400+ 触觉点，0~20 N）**。
 本仓库实物为**右手标准版**，SDK 文档默认按触觉版写，看到"O10 配备 1D 触觉传感器"不要慌——用 `scripts/check_hardware.py` 实测数量（标准版应为 0）。

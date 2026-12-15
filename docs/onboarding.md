@@ -308,6 +308,8 @@ git push                   # 推到自己的 dev/ 分支
 - **ZLG USBCANFD**：把 `config/o10_config.yaml` 的 `connection` 改成 `zlgcan`，跳过 `can0`
   （见 [sdk_install.md](sdk_install.md#25-两种连接方式看你的-can-盒是哪种)）。
 - **SocketCAN 类**：继续下一步拉起 `can0`。
+- **都没有、只有包装自带的 Type-C 线**：用过渡方案 `connection: usb`（设备一般是 `/dev/ttyACM0`），
+  仍需 24 V 供电；命令 `python3 scripts/check_hardware.py --connection usb`。
 
 ### 7.3 拉起 can0
 

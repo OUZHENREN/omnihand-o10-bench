@@ -41,7 +41,7 @@ else:  # pragma: no cover - 取决于环境
     _IMPORT_ERR = None
 
 
-SUPPORTED_CONNECTIONS = frozenset({"socketcan", "zlgcan"})
+SUPPORTED_CONNECTIONS = frozenset({"socketcan", "zlgcan", "usb"})
 
 
 class SafetyError(RuntimeError):
@@ -69,6 +69,7 @@ class SafeOmniHand:
         connection: str = "socketcan",
         canfd_device_id: int = 0,
         canfd_channel_id: int = 0,
+        uart_port: str = "/dev/ttyACM0",
         hand: object | None = None,
         sleep: Callable[[float], None] | None = None,
     ) -> None:
@@ -97,6 +98,7 @@ class SafeOmniHand:
             )
         self.canfd_device_id = int(canfd_device_id)
         self.canfd_channel_id = int(canfd_channel_id)
+        self.uart_port = str(uart_port)
         self._sleep = sleep if sleep is not None else time.sleep
         self._initialized = False
 
@@ -114,6 +116,12 @@ class SafeOmniHand:
 
     def _create_hand(self, hand_type):
         """按配置选择连接方式：SocketCAN（can0）或 ZLG USB-CANFD（用户态库）。"""
+        if self.connection == "usb":
+            return OmniHand2025.create_hand_by_usb(
+                hand_type=hand_type,
+                hand_device_id=self.hand_device_id,
+                uart_port=self.uart_port,
+            )
         if self.connection == "zlgcan":
             return OmniHand2025.create_hand_by_zlgcan(
                 hand_type=hand_type,
@@ -151,6 +159,7 @@ class SafeOmniHand:
             connection=connection or cfg.get("connection", "socketcan"),
             canfd_device_id=cfg.get("canfd_device_id", 0),
             canfd_channel_id=cfg.get("canfd_channel_id", 0),
+            uart_port=cfg.get("uart_port", "/dev/ttyACM0"),
         )
 
     # -------------------------------------------------------------- 只读接口

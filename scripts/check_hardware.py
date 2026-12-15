@@ -45,15 +45,22 @@ def main() -> int:
     parser.add_argument(
         "--connection",
         default=None,
-        choices=["socketcan", "zlgcan"],
-        help="覆盖配置里的连接方式（zlgcan = ZLG USB-CANFD 用户态库，无需 can0）",
+        choices=["socketcan", "zlgcan", "usb"],
+        help="覆盖连接方式：zlgcan=ZLG 盒子；usb=Type-C 直连（过渡方案）",
     )
     args = parser.parse_args()
 
     hand = SafeOmniHand.from_yaml(args.config, connection=args.connection)
     print(f"[配置] {Path(args.config).resolve()}")
     print(f"        hand_type={hand.side}, connection={hand.connection}, "
-          f"can_interface={hand.can_interface}, hand_device_id={hand.hand_device_id}")
+          f"hand_device_id={hand.hand_device_id}")
+    if hand.connection == "usb":
+        print(f"        uart_port={hand.uart_port}")
+    elif hand.connection == "socketcan":
+        print(f"        can_interface={hand.can_interface}")
+    else:
+        print(f"        canfd_device_id={hand.canfd_device_id}, "
+              f"canfd_channel_id={hand.canfd_channel_id}")
     print(f"        control_hz={hand.control_hz:g}, speed_scale={hand.speed_scale:g}, "
           f"max_step_rad={hand.max_step_rad:g}")
 

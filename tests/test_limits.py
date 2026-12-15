@@ -96,4 +96,4 @@ def test_clamp_rejects_wrong_length():
 def test_supported_connections():
     from core_sdk.safety_guard import SUPPORTED_CONNECTIONS
 
-    assert SUPPORTED_CONNECTIONS == frozenset({"socketcan", "zlgcan"})
+    assert SUPPORTED_CONNECTIONS == frozenset({"socketcan", "zlgcan", "usb"})

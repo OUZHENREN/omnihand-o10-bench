@@ -5,11 +5,13 @@
 
 hand_type: RIGHT          # LEFT / RIGHT（本仓库实物为 RIGHT）
 hand_device_id: 1         # 工厂默认设备 ID 为 1
-# 连接方式：socketcan（can0，需先 bringup_can.sh）或 zlgcan（ZLG USB-CANFD，无需 root）
+# 连接方式：socketcan（can0，需先 bringup_can.sh）/ zlgcan（ZLG USB-CANFD，无需 root）
+#           usb（包装自带 Type-C 线直连，过渡方案，Ubuntu 下一般是 /dev/ttyACM0）
 connection: socketcan
 can_interface: can0       # Linux SocketCAN 接口名（connection=socketcan 时用）
 canfd_device_id: 0        # ZLG 适配器索引（connection=zlgcan 时用）
 canfd_channel_id: 0       # ZLG 通道索引：200U 双通道为 0/1，100U 恒为 0
+uart_port: /dev/ttyACM0   # connection=usb 时的串口设备（插上后用 ls /dev/ttyACM* 确认）
 can_bitrate: 1000000      # 仲裁域波特率 1 Mbps
 can_dbitrate: 5000000     # 数据域波特率 5 Mbps (CAN-FD)
 

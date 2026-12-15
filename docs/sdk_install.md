@@ -99,6 +99,7 @@ sudo ./setup_udev.sh         # ⚠️ 先插上 CAN 适配器再跑，脚本按�
 | :--- | :--- | :--- |
 | **ZLG USBCANFD**（100U-mini / 100U / 200U） | `zlgcan` | 无需 `can0`、无需 root；wheel 里已带 `libusbcanfd.so`。首次插上后跑一次 `sudo ./setup_udev.sh` 给 USB 权限 |
 | 任何有 SocketCAN 驱动的 CAN 卡 | `socketcan` | 先 `./scripts/bringup_can.sh` 拉起 `can0`，操作 `can0` 需要权限 |
+| **包装自带 USB Type-C 线**（过渡） | `usb` | 只需插 Type-C，无需 CAN 盒；Ubuntu 下设备一般是 `/dev/ttyACM0`。仍需 24 V XT30 供电 |
 
 改 `config/o10_config.yaml`：
 
@@ -112,6 +113,20 @@ canfd_channel_id: 0    # 200U 双通道：0/1；100U 恒为 0
 ```bash
 python3 scripts/check_hardware.py --connection zlgcan
 ```
+
+### USB 直连（CAN 盒未到时的过渡方案）
+
+```bash
+# 1. 插上 Type-C 后确认设备节点
+ls /dev/ttyACM*
+lsusb | grep -i -E "serial|cdc"
+
+# 2. 只读自检（不改配置文件，临时切连接方式）
+python3 scripts/check_hardware.py --connection usb
+```
+
+注意：**USB 线只传数据，不供电**，手必须同时接 24 V XT30 供电。
+若设备节点不是 `/dev/ttyACM0`，用 `--connection usb` 前先在配置里改 `uart_port`。
 
 ## 3. 接上硬件之后的顺序
 

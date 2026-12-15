@@ -61,8 +61,22 @@ product_type  : 0
 - 尚未执行任何运动；首次动作前需确认手周围无人、限流 1.50 A。
 - USB 直连是过渡方案，CAN 模块到货后要切换并重新自检。
 
-## 下一步
+## 当天收尾
 
-1. `python3 scripts/open_pose.py --speed-scale 0.5` 首次张开五指，录视频。
-2. 用视频向导师申请拓竹 A1。
-3. CAN-FD 模块到货后：`bringup_can.sh` + 默认 socketcan 自检。
+- 当日 **未做任何运动测试**：USB 线已拔除，`open_pose` 顺延到下次上机。
+- 手保持在屈曲（装箱）姿态断电，机械上无影响；下次上电第一件事仍是低速张开。
+- 收工状态：`dev/lead` 比 `main` 多 10 个提交，工作区干净，88 项测试通过。
+
+## 下次上机开工清单（照顺序）
+
+1. 插好 Type-C、确认稳压电源 24.00 V / **1.50 A**、`ON/OFF` 关断 → 上电，看电流 ≈0.20 A。
+2. **Windows PowerShell**：`usbipd list` → `usbipd attach --wsl --busid 1-4`。
+3. WSL：`ls -l /dev/ttyACM*` 有节点；若 `Permission denied` 先 `sudo chmod 666 /dev/ttyACM0`
+   （根治：`sudo usermod -aG dialout $USER` 后重启 WSL）。
+4. `python3 scripts/check_hardware.py --connection usb` 复跑一遍确认。
+5. `python3 scripts/open_pose.py --speed-scale 0.5`，录视频。
+6. 用视频向导师申请拓竹 A1。
+
+## 后续
+
+- CAN-FD 模块到货后：`bringup_can.sh` + 默认 socketcan 自检，复核 1 Mbps / 5 Mbps。

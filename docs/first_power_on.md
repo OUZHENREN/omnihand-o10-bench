@@ -314,6 +314,28 @@ safety:
    本项目实测：MiniCANFD 到货即处于 **PCAN 模式（0c72:0012 "XCAN-USB FD"）**，
    无需刷固件，`sudo modprobe peak_usb` 即可。
 
+### 9.3.1 能自环吗？——PCAN 模式不行
+
+`ip link set can0 type can loopback on` 在 **peak_usb（PCAN-USB FD）** 下会报：
+
+```text
+Error: requested control mode loopback not supported.
+```
+
+所以**没有"空跑自环"这一步**：PCAN 模式必须总线上有对端（也就是灵巧手）才能验证收发。
+能做的只有"接口起来了"这一级验证：
+
+```bash
+sudo ip link set can0 down
+sudo ./scripts/bringup_can.sh
+ip -details link show can0        # 期望 state ERROR-ACTIVE，参数 1M/5M + fd on
+```
+
+真正的收发验证要等 CAN 线接到手上。
+
+> 如果你的适配器能切到 **candleLight / gs_usb 模式**，那条路径是支持 loopback 的，
+> 可以用来空跑自检；PCAN 模式则不行。
+
 ### 9.4 挂载与验证
 
 ```powershell

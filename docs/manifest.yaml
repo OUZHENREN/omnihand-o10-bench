@@ -50,6 +50,7 @@ scripts:
   - { path: scripts/export_env.sh,           group: 环境, title: 导出 requirements-lock,   owner: lead }
   - { path: scripts/self_check.sh,           group: 环境, title: 环境体检,                 owner: lead }
   - { path: scripts/check_md_links.py,       group: 环境, title: 文档相对链接检查,         owner: lead }
+  - { path: scripts/worklog_check.py,        group: 环境, title: 工作日志结构校验,        owner: lead }
   - { path: scripts/doc_index.py,            group: 环境, title: 生成本总览 + 台账校验,    owner: lead }
   - { path: scripts/bringup_can.sh,          group: 真机, title: 拉起 can0（1M/5M）,       owner: gaoyuan }
   - { path: scripts/can_diag.sh,             group: 真机, title: CAN 链路体检,            owner: gaoyuan }

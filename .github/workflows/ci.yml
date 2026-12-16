@@ -52,6 +52,9 @@ jobs:
       - name: Project manifest / index consistency
         run: python3 scripts/doc_index.py --check
 
+      - name: Worklog structure
+        run: python3 scripts/worklog_check.py
+
       - name: Static model check (no MuJoCo needed)
         run: python3 sim/load_model.py --static
 

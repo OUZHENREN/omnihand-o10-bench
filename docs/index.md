@@ -63,6 +63,7 @@
 | `scripts/export_env.sh` | 导出 requirements-lock | 负责人 |
 | `scripts/self_check.sh` | 环境体检 | 负责人 |
 | `scripts/check_md_links.py` | 文档相对链接检查 | 负责人 |
+| `scripts/worklog_check.py` | 工作日志结构校验 | 负责人 |
 | `scripts/doc_index.py` | 生成本总览 + 台账校验 | 负责人 |
 
 **真机**

@@ -127,8 +127,9 @@
 ```text
 09:00 站会 10 分钟 → 上机前 ./scripts/pre_demo_check.sh
 上午 高源真机（09:00–13:00） / 下午 冯连鹏真机（14:00–18:00）
-收工  python3 scripts/open_pose.py --yes → 断电 → git push → 群里打卡
+收工  python3 scripts/open_pose.py --yes → 断电 → git commit 存档 → 群里打卡
        日志 21:30 自动生成（docs/worklogs/，一天一篇）
+推送  本地 commit 随便存；远程只在“一块功能做完”时 git push
 ```
 
 ## 6. 关键决策（详见 [decisions.md](decisions.md)）

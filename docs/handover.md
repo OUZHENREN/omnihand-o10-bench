@@ -55,7 +55,7 @@ python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 2 --speed 0
 ```bash
 python3 scripts/open_pose.py --yes   # 张开
 # 按电源 ON/OFF 断电
-git add -A && git commit -m "..." && git push
+git add -A && git commit -m "..."      # 本地存档即可；远程等一块功能做完再 push
 ```
 
 ---

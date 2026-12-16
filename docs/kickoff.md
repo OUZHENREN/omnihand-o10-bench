@@ -117,20 +117,18 @@ python3 sim/train_smoke.py       # 打印 PPO ... 训练完成
 
 ---
 
-## 8. 分支与提交（必须照做）
+## 8. 分支与提交（简化版）
 
 ```bash
-git switch dev/gaoyuan                 # 或 dev/fenglianpeng
-git pull
-git switch -c feat/gaoyuan/xxx         # 一件事一条分支
-# ...改代码...
-ruff check . && pytest
-git add -A && git commit -m "feat(demo1): ..."
-git push -u origin feat/gaoyuan/xxx
-# 网页提 PR → base 选自己的 dev/名字 → 自己合
+git switch dev/gaoyuan            # 只维护自己这一条分支
+# 改代码，随时本地存档（不用 push）：
+git add -A && git commit -m "wip: 调海绵块姿态"
 ```
 
-**禁止**直接 push `main`（本地钩子会拦，平台也会拦）。
+- **本地 commit 随便频繁**——这就是你的存档；
+- **远程只在"一块功能做完"时推**：`git push origin dev/gaoyuan`；
+- **main 只在里程碑更新**（Demo 验收 / 周五 / 演示前一天），由负责人本地合并后推。
+- 不需要每个改动开 PR，也不需要 `feat/*` 分支（已取消）。
 
 ---
 

@@ -93,8 +93,9 @@ def render(data: dict) -> str:
     out.append("```text\n"
                "09:00 站会 10 分钟 → 上机前 ./scripts/pre_demo_check.sh\n"
                "上午 高源真机（09:00–13:00） / 下午 冯连鹏真机（14:00–18:00）\n"
-               "收工  python3 scripts/open_pose.py --yes → 断电 → git push → 群里打卡\n"
+               "收工  python3 scripts/open_pose.py --yes → 断电 → git commit 存档 → 群里打卡\n"
                "       日志 21:30 自动生成（docs/worklogs/，一天一篇）\n"
+               "推送  本地 commit 随便存；远程只在“一块功能做完”时 git push\n"
                "```\n")
     out.append("## 6. 关键决策（详见 [decisions.md](decisions.md)）\n")
     out.append("- 传输：**CAN-FD 1M/5M**（USB 只用于调试）\n"

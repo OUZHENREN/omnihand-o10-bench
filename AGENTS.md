@@ -35,7 +35,7 @@
 ## 4. 工程规则
 
 - 开发只在 **WSL 的 `~/omnihand-o10-bench`**；不要用 `/mnt/c|d|e` 里的副本。
-- 分支：`dev/<名字>`；`main` 受规则集保护，只能走 PR。
+- 分支：每人一条 `dev/<名字>`；**本地随便 commit，远程只在"一块功能做完"时推**；`main` 只在里程碑（验收/周五/演示前）合并一次。详见 `docs/GIT_WORKFLOW.md`。
 - 提交前必须通过：`ruff check .`、`pytest`；改了文档再跑 `python3 scripts/check_md_links.py`。
 - 新功能配测试；测试不需要真机（用 fake hand）。
 - 工作日志：**一天一篇**（`docs/worklogs/YYYY-MM/YYYY-MM-DD_WORKLOG_<主题>.md`），按时间分节；只有完全无关的事才另起文件。

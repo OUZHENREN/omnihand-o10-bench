@@ -26,6 +26,7 @@ docs:
   - { path: docs/onboarding.md,       title: 新人入门（装 WSL/VS Code/DSH）, owner: lead, audience: [all], when: 从零开始, note: 已装好可跳过 }
   - { path: docs/GIT_WORKFLOW.md,     title: Git 分支与协作,     owner: lead, audience: [all], when: 第一次提交前, note: 个人 dev/* + main 保护与里程碑合并 }
   - { path: docs/first_power_on.md,   title: 首次上电与接线,     owner: gaoyuan, audience: [gaoyuan, fenglianpeng], when: 第一次上真机, note: 接线/限流/自检/附录 }
+  - { path: docs/palm_dimensions.md,   title: 掌体关键尺寸（实测）, owner: lead, audience: [gaoyuan, lead], when: 画底座/避让, note: 外形包络/截面表/腕接口 }
   - { path: docs/safety_checklist.md, title: 上机安全清单（单页）, owner: lead, audience: [all], when: 每场演示前, note: 22 项勾选 + 签字栏，可打印 }
   - { path: docs/safety_audit.md,     title: 安全审计（25 项风险）, owner: lead, audience: [all], when: 每次演示前, note: 必读 + 检查清单 }
   - { path: docs/grasp_control.md,    title: 抓取力控与标定,     owner: gaoyuan, audience: [gaoyuan], when: 调抓取参数, note: 接触判据/电流标定/1.5A 表 }

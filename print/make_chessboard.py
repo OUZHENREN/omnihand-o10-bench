@@ -37,9 +37,10 @@ def main() -> int:
     cols, rows = args.inner_cols + 1, args.inner_rows + 1
     bw, bh = cols * args.square_mm, rows * args.square_mm
     page_w, page_h = PAPERS[args.paper]
-    if bw > page_w - 20 or bh > page_h - 45:
+    usable_w, usable_h = page_w - 16, page_h - 34  # 下方要留约 30 mm 写说明与标尺
+    if bw > usable_w or bh > usable_h:
         print(f"❌ {cols}×{rows} 格 × {args.square_mm} mm = {bw:.0f}×{bh:.0f} mm，"
-              f"放不进 {args.paper}（可用区约 {page_w-20:.0f}×{page_h-45:.0f} mm）", file=sys.stderr)
+              f"放不进 {args.paper} 横向（可用约 {usable_w:.0f}×{usable_h:.0f} mm）", file=sys.stderr)
         return 1
 
     x0 = (page_w - bw) / 2

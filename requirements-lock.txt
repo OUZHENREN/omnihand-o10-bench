@@ -1,3 +1,11 @@
+# 由 scripts/export_env.sh 生成，不要手改
+#
+# 用法（必须先装 torch，否则 pip 会拉约 2 GB 的 CUDA 版）：
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch      # 有 GPU 用 .../cu124
+#   pip install -r requirements-lock.txt
+#   pip install -e .
+#   ./scripts/fetch_sdk.sh        # 官方 omnihand 包单独装
+#
 absl-py==2.5.1
 anyio==4.16.0
 argon2-cffi==25.1.0
@@ -71,8 +79,6 @@ nest-asyncio2==1.7.4
 networkx==3.7
 notebook_shim==0.2.4
 numpy==2.5.5
-omnihand @ file:///home/oy/omnihand-o10-bench/third_party/omnihand_sdk/linux/x64/python/omnihand-1.1.13-cp312-cp312-linux_x86_64.whl#sha256=c561cc504f9c8a1ebfb06ce5421d596552e1ab48599b15f8fd86efc3d3b98bf4
--e git+https://github.com/OUZHENREN/omnihand-o10-bench.git@78017875b6f97d2acbf68cbc189330a9c7e74962#egg=omnihand_o10_bench
 opencv-python==5.1.0.95
 packaging==26.4
 pandas==3.1.2
@@ -115,7 +121,6 @@ sympy==1.14.0
 tensorboard==2.22.0
 tensorboard-data-server==0.7.2
 terminado==0.19.0
-torch==2.15.0+cpu
 tornado==6.6.2
 traitlets==5.16.1
 trimesh==5.2.5

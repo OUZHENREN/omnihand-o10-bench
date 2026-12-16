@@ -7,6 +7,17 @@ import pytest
 from core_sdk import SafeOmniHand
 
 
+class FakeErrorReport:
+    """模拟 JointMotorErrorReport 的布尔标志。"""
+
+    def __init__(self, overheat=False, stalled=False, over_current=False, commu_except=False, motor_except=False):
+        self.overheat = overheat
+        self.stalled = stalled
+        self.over_current = over_current
+        self.commu_except = commu_except
+        self.motor_except = motor_except
+
+
 class FakeHand:
     """模拟官方 OmniHand2025 的只读/写入接口。"""
 
@@ -16,6 +27,8 @@ class FakeHand:
         self.init_ok = init_ok
         self.init_calls = 0
         self.currents = currents if currents is not None else [0] * 10
+        self.temperatures = [30] * 10
+        self.error_reports = [FakeErrorReport() for _ in range(10)]
         self.current_reads = 0
         self.mix_calls: list[tuple[list[int], list[int]]] = []
 
@@ -38,6 +51,12 @@ class FakeHand:
     def set_all_active_joint_angles(self, angles):
         self.commands.append(list(angles))
         self.angles = list(angles)
+
+    def get_all_temperature_reports(self):
+        return list(self.temperatures)
+
+    def get_all_error_reports(self):
+        return list(self.error_reports)
 
     def get_all_current_reports(self):
         value = self.currents(self) if callable(self.currents) else self.currents

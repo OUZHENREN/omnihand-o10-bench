@@ -2,6 +2,16 @@
 
 > 更新：**2026-12-11**。当前原则：**只推进 Demo 1**，其余暂缓；真机未到货，节奏只定大概。
 
+## 0.1 固定演示动作（可重复播放，交给师弟直接用）
+
+| 演示 | 命令 | 说明 |
+| :--- | :--- | :--- |
+| 张五指 | `sudo .venv/bin/python scripts/open_pose.py --yes` | 复位动作，演示开始/结束用 |
+| **二指捏（食指+中指）** | `sudo .venv/bin/python demos/demo1_grasp/pinch_two_finger_demo.py --yes --current 300 --hold 2` | 固定 DEMO：open→pre_grasp→限力捏合→保持→张开，可 `--repeat N` |
+| 多形态抓取 | `sudo .venv/bin/python demos/demo1_grasp/grasp_demo.py --object 海绵块 --yes` | Demo 1 主流程 |
+
+演示前必读：[safety_audit.md](safety_audit.md) 的检查清单与值守要求。
+
 ## 0. 当前状态
 
 | Demo | 状态 | 说明 |

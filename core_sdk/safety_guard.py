@@ -51,7 +51,8 @@ STALL_TIMEOUT = 2.0
 DEFAULT_GRASP_MAX_CURRENT_MA = 600
 DEFAULT_CONTACT_CURRENT_MA = 300   # 绝对阈值（兜底）
 DEFAULT_CONTACT_DELTA_MA = 250     # 相对基线增量（辅助判据；空夹本身也会升到 ~200 mA）
-DEFAULT_CONTACT_ANGLE_ERROR_RAD = 0.12  # 位置误差判据：指令走了但实际跟不上 = 被挡住
+DEFAULT_CONTACT_ANGLE_ERROR_RAD = 0.12
+DEFAULT_MAX_TEMPERATURE_C = 70  # 电机温度上限（℃，超过立即停止并报错）  # 位置误差判据：指令走了但实际跟不上 = 被挡住
 DEFAULT_HOLD_CURRENT_MA = 200
 STALL_PROGRESS_EPS = 0.02   # 视为"有推进"的最小弧度改善
 STALL_MIN_REMAINING = 0.08  # 残差小于这个值时不判卡住（收尾阶段）
@@ -90,6 +91,7 @@ class SafeOmniHand:
         contact_current_ma: int = DEFAULT_CONTACT_CURRENT_MA,
         contact_delta_ma: int = DEFAULT_CONTACT_DELTA_MA,
         contact_angle_error_rad: float = DEFAULT_CONTACT_ANGLE_ERROR_RAD,
+        max_temperature_c: int = DEFAULT_MAX_TEMPERATURE_C,
         hold_current_ma: int = DEFAULT_HOLD_CURRENT_MA,
         feedback_every_n: int = 5,
         hand: object | None = None,
@@ -136,6 +138,7 @@ class SafeOmniHand:
         self.contact_current_ma = int(contact_current_ma)
         self.contact_delta_ma = int(contact_delta_ma)
         self.contact_angle_error_rad = float(contact_angle_error_rad)
+        self.max_temperature_c = int(max_temperature_c)
         self.hold_current_ma = int(hold_current_ma)
         if not 0 < self.grasp_max_current_ma <= 1000:
             raise ValueError(f"grasp_max_current_ma 必须在 1–1000 之间，收到 {grasp_max_current_ma!r}")
@@ -224,6 +227,7 @@ class SafeOmniHand:
             contact_angle_error_rad=grasp.get(
                 "contact_angle_error_rad", DEFAULT_CONTACT_ANGLE_ERROR_RAD
             ),
+            max_temperature_c=safety.get("max_temperature_c", DEFAULT_MAX_TEMPERATURE_C),
             hold_current_ma=grasp.get("hold_current_ma", DEFAULT_HOLD_CURRENT_MA),
             feedback_every_n=grasp.get("feedback_every_n", 5),
         )
@@ -305,6 +309,86 @@ class SafeOmniHand:
                 f"电流读回数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(currents)}。"
             )
         return currents
+
+    def get_temperatures(self) -> list[int]:
+        """读回 10 个电机温度（℃）。"""
+        self._require_initialized()
+        values = self._hand.get_all_temperature_reports()
+        temps = [int(v) for v in values] if values else []
+        if len(temps) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(f"温度读回数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(temps)}")
+        return temps
+
+    def get_error_flags(self) -> list[dict[str, bool]]:
+        """读回 10 个电机的错误标志（通讯异常/堵转/过流/过温等）。"""
+        self._require_initialized()
+        reports = self._hand.get_all_error_reports() or []
+        flags: list[dict[str, bool]] = []
+        for report in reports:
+            flags.append(
+                {
+                    name: bool(getattr(report, name))
+                    for name in ("commu_except", "motor_except", "over_current", "overheat", "stalled")
+                }
+            )
+        return flags
+
+    def check_temperature(self, limit_c: int | None = None) -> int:
+        """温度保护：超过上限直接抛错（防止长时间夹持过热）。返回当前最高温。"""
+        limit = self.max_temperature_c if limit_c is None else int(limit_c)
+        temps = self.get_temperatures()
+        peak = max(temps, default=0)
+        if peak >= limit:
+            raise SafetyError(
+                f"电机过热：最高 {peak} ℃ ≥ {limit} ℃，已停止。请断电散热后再试（温度：{temps}）"
+            )
+        return peak
+
+    def preflight(self, strict_comms: bool = False) -> dict[str, object]:
+        """动作前自检：错误标志 / 温度 / 当前角度是否在限位内。
+
+        有任何电机错误标志 → 抛 SafetyError；角度越界 → 发 SafetyWarning。
+        """
+        self._require_initialized()
+        flags = self.get_error_flags()
+        hard_keys = ("motor_except", "overheat", "over_current", "stalled")
+        hard = [
+            {"joint": index + 1, **{k: v for k, v in item.items() if v and k in hard_keys}}
+            for index, item in enumerate(flags)
+            if any(item.get(k) for k in hard_keys)
+        ]
+        if hard:
+            raise SafetyError(f"电机存在硬件错误标志，禁止动作：{hard}")
+        comms = [
+            {"joint": index + 1, "commu_except": True}
+            for index, item in enumerate(flags)
+            if item.get("commu_except")
+        ]
+        if comms:
+            message = f"存在通讯异常标志（可能是历史 CAN 抖动残留，建议断电重启清零）：{comms}"
+            if strict_comms:
+                raise SafetyError(message)
+            warnings.warn(message, SafetyWarning, stacklevel=2)
+
+        peak = self.check_temperature()
+        angles = self.get_active_angles()
+        out_of_range = [
+            (joint.name, round(value, 3), joint.lower, joint.upper)
+            for joint, value in zip(self.joints, angles, strict=True)
+            if not (joint.lower - 0.02 <= value <= joint.upper + 0.02)
+        ]
+        if out_of_range:
+            warnings.warn(
+                f"当前角度超出限位（可能标定/映射有误）：{out_of_range}", SafetyWarning, stacklevel=2
+            )
+        currents = self.get_currents()
+        return {
+            "temperatures": self.get_temperatures(),
+            "peak_temperature_c": peak,
+            "angles": angles,
+            "currents": currents,
+            "out_of_range": out_of_range,
+        }
 
     def _solver(self) -> object:
         """懒加载官方 Solver（角度 <-> 电机编码换算），无设备依赖。"""
@@ -545,6 +629,21 @@ class SafeOmniHand:
             self.move_to(relaxed, speed_scale=max(scale, 0.5))
             angles = self.get_active_angles()
 
+        # 力收敛：位置模式夹硬物时，电流对位置极其敏感，用几次微调把电流调进 [60%, 100%] 区间
+        for _ in range(4):
+            if not squeeze_info.get("stopped_early"):
+                break
+            peak = max(self.get_currents(), default=0)
+            if 0.6 * limit <= peak <= limit:
+                break
+            delta = 0.012 if peak < 0.6 * limit else -0.012
+            angles = [
+                self.joints[index].clamp(a - delta if a > 0.05 else a)
+                for index, a in enumerate(self.get_active_angles())
+            ]
+            self.move_to(angles, speed_scale=0.4)
+            angles = self.get_active_angles()
+
         if hold_s > 0:
             deadline = time.monotonic() + hold_s
             while time.monotonic() < deadline:
@@ -599,6 +698,7 @@ class SafeOmniHand:
         stop_on_current_ma: int | None = None,
         stop_on_current_delta_ma: int | None = None,
         stop_on_angle_error_rad: float | None = None,
+        back_off_rad: float = 0.05,
         feedback_every_n: int | None = None,
     ) -> list[float]:
         """限速移动到目标角（默认走轨迹流送，见 ``trajectory_mode``）。
@@ -620,6 +720,7 @@ class SafeOmniHand:
                 stop_on_current_ma=stop_on_current_ma,
                 stop_on_current_delta_ma=stop_on_current_delta_ma,
                 stop_on_angle_error_rad=stop_on_angle_error_rad,
+                back_off_rad=back_off_rad,
                 feedback_every_n=feedback_every_n,
             )
         return self._move_to_closed_loop(target_angles, speed_scale, timeout_s)
@@ -633,6 +734,7 @@ class SafeOmniHand:
         stop_on_current_ma: int | None = None,
         stop_on_current_delta_ma: int | None = None,
         stop_on_angle_error_rad: float | None = None,
+        back_off_rad: float = 0.05,
         feedback_every_n: int | None = None,
     ) -> list[float]:
         """开环流送插值轨迹：定频下发，逐点过限位，末端读回校验。"""
@@ -652,9 +754,11 @@ class SafeOmniHand:
         if distance <= 1e-6:
             return list(start)
 
-        duration = distance / speed
-        # 单步不得超过 max_step_rad（防止 speed_scale 被调得过大时一步跳太远）
-        min_n = math.ceil(distance / self.max_step_rad)
+        # smoothstep 缓动（3x²-2x³）：起步/收尾慢、中间快。峰值速度是平均的 1.5 倍，
+        # 因此时长按 1.5 倍放大，保证**峰值速度 = 名义上限**，单步仍 ≤ speed×dt。
+        easing = True
+        duration = distance * (1.5 if easing else 1.0) / speed
+        min_n = math.ceil(distance / self.max_step_rad * (1.6 if easing else 1.0))
         n = max(2, min_n, math.ceil(duration * self.control_hz))
         interval = duration / n if duration > 0 else 1.0 / self.control_hz
         budget = timeout_s if timeout_s is not None else duration * 3.0 + 2.0
@@ -678,7 +782,8 @@ class SafeOmniHand:
         started = time.monotonic()
         last_command: list[float] = []
         for i in range(1, n + 1):
-            ratio = i / n
+            raw_ratio = i / n
+            ratio = raw_ratio * raw_ratio * (3.0 - 2.0 * raw_ratio) if easing else raw_ratio
             point = []
             for index, (s, t) in enumerate(zip(start, target, strict=True)):
                 value = s + (t - s) * ratio
@@ -690,6 +795,8 @@ class SafeOmniHand:
             self._sleep(interval)
 
             # 中途轻量反馈：每 every_n 个周期读一次电流，用于接触检测/提前停止
+            if i % every_n == 0:
+                self.check_temperature()  # 过热立即中止
             if watch and i % every_n == 0:
                 currents = self.get_currents()
                 self.last_move_info["currents"] = currents
@@ -715,6 +822,20 @@ class SafeOmniHand:
                     else:
                         reason = f"contact: 电流 {peak} mA ≥ {stop_on_current_ma} mA"
                     self.last_move_info.update({"stopped_early": True, "reason": reason})
+                    # 关键安全动作：停在"顶住"的位置会持续大电流，必须回退一点卸力
+                    if back_off_rad > 0:
+                        actual = self.get_active_angles()
+                        relaxed = []
+                        for index, (a, s0) in enumerate(zip(actual, start, strict=True)):
+                            room = s0 - a
+                            step = min(abs(room), back_off_rad)
+                            relaxed.append(
+                                self.joints[index].clamp(a + math.copysign(step, room) if room else a)
+                            )
+                        self._move_to_stream(relaxed, 0.5, None, feedback_every_n=every_n)
+                        self.last_move_info.update(
+                            {"stopped_early": True, "reason": reason, "backed_off_rad": back_off_rad}
+                        )
                     return last_command
 
             if time.monotonic() - started > budget:

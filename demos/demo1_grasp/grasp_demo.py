@@ -125,6 +125,8 @@ def main() -> int:
         return 1
 
     print("\n⚠️ 即将运动：确认限流 1.50 A、底座固定、手部无人。")
+    pre = hand.preflight()
+    print(f"[preflight] 温度峰值 {pre['peak_temperature_c']}℃  电流 {pre['currents']}")
     info: dict[str, object] = {}
     peak = 0
     try:

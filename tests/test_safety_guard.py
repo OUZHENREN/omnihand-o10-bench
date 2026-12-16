@@ -336,3 +336,33 @@ def test_squeeze_clamps_current_to_max(make_hand):
     with pytest.warns(SafetyWarning):
         info = guard.squeeze_to_current(target, current_ma=900, speed_scale=1.0)
     assert info["cap_ma"] == 300
+
+
+def test_preflight_blocks_hard_error(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10)
+    fake.error_reports[0].overheat = True
+    with pytest.raises(SafetyError, match="硬件错误标志"):
+        guard.preflight()
+
+
+def test_preflight_warns_on_comm_only(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10)
+    fake.error_reports[0].commu_except = True
+    with pytest.warns(SafetyWarning, match="通讯异常标志"):
+        info = guard.preflight()
+    assert info["peak_temperature_c"] == 30
+
+
+def test_preflight_blocks_over_temperature(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, max_temperature_c=60)
+    fake.temperatures = [30] * 9 + [75]
+    with pytest.raises(SafetyError, match="过热"):
+        guard.preflight()
+
+
+def test_temperature_guard_stops_stream(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, max_temperature_c=60)
+    fake.temperatures = [30] * 9 + [80]
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    with pytest.raises(SafetyError, match="过热"):
+        guard.move_to(target, speed_scale=1.0, feedback_every_n=1)

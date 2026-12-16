@@ -54,3 +54,11 @@ def test_grasp_sequence_order():
     assert [name for name, _ in sequence] == ["open", "pre_grasp", "pinch"]
     for _name, angles in sequence:
         assert len(angles) == 10
+
+
+def test_pinch2_pose_is_valid():
+    from demos.demo1_grasp.poses import get_pose
+
+    angles = get_pose("pinch2")
+    assert len(angles) == 10
+    assert angles[4] > 0.5 and angles[5] > 0.5  # 食指/中指确实在屈

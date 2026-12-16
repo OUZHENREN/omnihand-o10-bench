@@ -417,3 +417,51 @@ python3 scripts/doc_index.py --check               # 台账一致性
 1. 完成离场：保持张开 → 按电源 `ON/OFF` 断电（如需断开，Windows 侧 `usbipd detach --busid 2-1`）。
 2. 明天 W1 开始：高源/冯连鹏按 `docs/kickoff.md` 第一天流程各自跑环境与验收；负责人协助首推并盯 CI。
 3. 下次上机先 `./scripts/pre_demo_check.sh`，再跑 `fixed_demos.py --demo quick|pinch`（低速）。
+
+---
+
+## 夜间环境补齐与安全清单合入（20:58–21:25）
+
+### 结论
+
+补齐了三块缺口：合入 `origin/dev/lead` 的上机安全清单、安装 sim/RL 依赖（torch cu128 等）、安装本地 pre-push 钩子；同时修正了 SDK 目录别名和 `MUJOCO_GL`。`sim/train_smoke.py` 已用 RTX 3060 实测通过。
+
+### 1. 安全清单合入
+
+- `git merge --no-ff origin/dev/lead` → merge commit `3467d0b`：新增 `docs/safety_checklist.md`、`print/make_safety_checklist.py`、`print/safety_checklist_A4.pdf` 与 preview，并同步 manifest/index/print README。
+- `python3 scripts/doc_index.py --check`、`python3 scripts/check_md_links.py` 通过。
+
+### 2. 仿真与 RL 依赖
+
+- PyTorch 官方 wheel 下载过慢（实测约 230 KB/s），改用 Aliyun 镜像并复用已下载的依赖 wheel。
+- 已装：`torch 2.11.0+cu128`（CUDA 可用，RTX 3060 Laptop GPU）、`gymnasium 1.4.0`、`stable_baselines3 2.9.2`、`pandas 3.1.2`、`mujoco 4.1.0`、tensorboard / trimesh / jupyterlab 等。
+- `pip install -e ".[sim,dev]"` 把本项目元数据从 0.2.0 更新到 0.2.2。
+- `MUJOCO_GL=egl` 已追加到 `~/.bashrc`。
+- 验证：`.venv/bin/python sim/train_smoke.py` → `✅ PPO 32 步训练完成，用时 2.5s`（GPU 对 MLP 策略增益不大的警告属正常）。
+
+### 3. 本地工具
+
+- `./scripts/install_git_hooks.sh` 安装 `.git/hooks/pre-push`（阻止误推 main）。
+- `third_party/omnihand_sdk` 软链到已有 `third_party/agilink_omnihand_sdk`，匹配 `.vscode/tasks.json` 与 `fetch_sdk.sh` 的路径；SDK 本体未重复下载。
+- `usbutils` 仍缺失（安装需要 sudo）；`can0` 当前不存在（Windows 上 XCAN 仅剩 Persisted，适配器未连接）。
+
+### 验证
+
+```text
+ruff check .                 通过
+pytest                       119 passed
+check_md_links.py            通过
+doc_index.py --check         通过
+sim/train_smoke.py           PPO 32 步通过（CUDA 可用）
+self_check.sh                通过（2 个提醒：venv 未激活 / can0 不存在）
+```
+
+### 真机
+
+无动作。最后一次动作仍是 20:51 的 `open_pose`；当前适配器未连接、`can0` 不存在。
+
+### 下一步
+
+1. 需要 CAN 时重新挂载适配器并拉起 `can0`。
+2. 需要 `lsusb` 时 `sudo apt install -y usbutils`。
+3. 12.17 W1 按 `kickoff.md`：两人复跑环境与验收，负责人协助首次推送。

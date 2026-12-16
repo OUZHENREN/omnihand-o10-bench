@@ -202,6 +202,16 @@
       "type": "shell",
       "command": "./scripts/pre_demo_check.sh",
       "problemMatcher": []
+    },
+    {
+      "label": "㉙ 只读自检 · CAN-FD（can0 已就绪）",
+      "detail": "can0 已拉起时用：只读读取厂商/设备信息、10 个关节角、触觉数量与原始数据，不驱动电机、不重新配置接口。激活 .venv 后运行。",
+      "type": "shell",
+      "command": "source .venv/bin/activate && python3 scripts/check_hardware.py",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
     }
   ]
 }

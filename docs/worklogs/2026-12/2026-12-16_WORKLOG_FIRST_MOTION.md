@@ -340,3 +340,80 @@ check_md_links.py         ✅
 - 免密只读预检：`./scripts/pre_demo_check.sh` 与 `./scripts/smoke_real.sh` 均无需 `sudo` 全绿通过（温度峰值 44 ℃，空载电流 0–8 mA）。
 - **10 主动关节逐一微动核对**（`speed_scale=0.35`）：10/10 方向与限位均与 `core_sdk/limits.py` 及 MuJoCo `scene.xml` 一致，最大非目标串扰 ≤0.018 rad，数据已记入 `sim/JOINT_MAPPING.md`。
 - 端到端业务实测：`fixed_demos`（`quick` 41–46 mA / `pinch` 57–60 mA）、`grasp_demo --record` 接触与挤压两路均正常落盘并复核 CSV 后清理临时文件，最终 `open_pose.py --yes` 平滑回全伸位。
+
+---
+
+## 晚间 CAN-FD 真机接通与首次 CAN-FD 张开（20:20–20:55）
+
+### 结论
+
+`XCAN-USB FD` 已通过 usbipd 挂到 WSL，`can0` 以 CAN-FD 1 Mbps / 5 Mbps 正常工作；只读自检与 `pre_demo_check.sh` 均通过，并用 `--speed-scale 0.5` 成功张开五指。**真机已能在 CAN-FD 链路上动作。**
+
+### 时间线
+
+| 时间 | 事项 | 结果 |
+| :--- | :--- | :--- |
+| 20:20–20:22 | 本地仓库与 `origin/main` 对齐 | `dev/ho`、`main` → `e55d586`；原本地改动备份到 `backup/dev-ho-20261216-202200` |
+| 20:35–20:45 | Windows 安装 usbipd-win 5.3.0，bind/attach CAN 适配器 | BUSID `2-1`；`usbipd list` 显示 `Attached` |
+| 20:45–20:46 | WSL 识别 USB 设备 | WSL 内 `1-1: 0c72:0012 XCAN-USB FD`；`peak_usb` 绑定并生成 `can0` |
+| 20:46–20:50 | `can0` 拉起与链路体检 | `UP`；1 Mbps / 5 Mbps，采样点 0.8 / 0.75，`ERROR-ACTIVE`，收发错误 0 |
+| 20:48 | 只读自检 | 24.000 V；HW 3.0.0.0 / SW 1.2.7.0；10 关节 OK；触觉 7 路全 0 |
+| 20:50 | 一次性免密 + 演示前预检 | `setup_permissions.sh` 完成；预检通过（温度峰值 45 ℃，`commu_except` 残留告警） |
+| 20:51 | 首次 CAN-FD 张开 | `open_pose.py --speed-scale 0.5` 成功，从屈曲姿态平滑到全伸位 |
+| 20:55 | VS Code 任务 | `.vscode/tasks.json` 新增「㉙ 只读自检 · CAN-FD（can0 已就绪）」 |
+
+### 1. usbipd 透传
+
+- 适配器在 Windows 上是 `XCAN-USB FD`（`0C72:0012`，PCAN 兼容模式）；设备管理器最初为 Code 28（无 Windows 驱动），不影响 usbipd 透传。
+- 安装 usbipd-win 5.3.0 后，`usbipd bind --busid 2-1 --force` 提示已共享，`usbipd attach --wsl --busid 2-1` 提示已挂载；`usbipd list` 确认 `2-1` 状态为 `Attached`。
+- WSL 侧（`WSL_DISTRO_NAME=Ubuntu-24.04`）枚举为 `1-1`，`dmesg` 显示 `PEAK-System PCAN-USB FD v2 fw v3.2.0`，`can0` 自动生成。**注意**：Windows 侧 BUSID 是 `2-1`，WSL 内总线号是 `1-1`，不要混用。
+- Windows 上首次安装 usbipd 后必须新开终端，旧终端里可能仍找不到 `usbipd`。
+
+### 2. 只读自检与预检
+
+- `.venv/bin/python scripts/check_hardware.py` 通过：`OMNIHAND-2025`、`Supply Voltage: 24000mV`、10 个主动关节全部在限位内；`Hand Type: Unknown`（按配置 `RIGHT` 使用，需按铭牌人工确认右手）。
+- 触觉：数量 7、序列号全空、7 路 `sum=0 / peak=0`，与已确认的标准（非触觉）版一致；按压后仍为 0 才是最终判据。
+- 设备信息自报 `Arbitration/Data Bitrate: 125Kbps`，与 `can0` 实际参数（1 Mbps / 5 Mbps）不一致，属设备上报字段，忽略。
+- 免密：`setup_permissions.sh` 给 `/usr/bin/python3.12`（`.venv/bin/python` 指向它）与 can-utils 加 `CAP_NET_RAW`，并启用 `omnihand-can.service`。
+- `pre_demo_check.sh` 通过；`commu_except` 在 9 个关节上仍为 `True`（1–6、8–10），但查询无超时，属已知固件残留标志（S25），仅告警；温度峰值 45 ℃。
+
+### 3. 首次 CAN-FD 张开
+
+- 启动时 10 关节：`[0.0, -0.7839, 0.8324, -0.0771, 1.2937, 1.4033, 0.0807, 1.3945, 0.0933, 1.4262]` rad。
+- 执行：`source .venv/bin/activate && python3 scripts/open_pose.py --speed-scale 0.5`，确认后平滑张开，脚本返回成功，无越界/停滞告警。
+- 操作者按 24.0 V / 限流 1.50 A 执行，手已固定、周围无人。
+
+### 4. 环境与工具
+
+- 两次 `python3` 报 `No module named 'omnihand'`：系统 Python 没装 SDK；`.venv` 内已装 `omnihand 1.1.13`。新开终端必须 `source .venv/bin/activate`，或直接写 `.venv/bin/python`。`pre_demo_check.sh` 内部用的是 `.venv/bin/python`，不受影响。
+- 新增 VS Code 任务「㉙ 只读自检 · CAN-FD（can0 已就绪）」，工作目录 `${workspaceFolder}`，命令为 `source .venv/bin/activate && python3 scripts/check_hardware.py`；只读，不重新拉起接口。`.vscode/tasks.json` 改动随本日志一起本地提交。
+- WSL 缺少 `usbutils`（`lsusb` 不可用），`can_diag.sh` 第 2 步会提示；不影响 CAN，可选 `sudo apt install -y usbutils`。
+
+### 验证
+
+```bash
+.venv/bin/python scripts/check_hardware.py         # 通过，未驱动电机
+./scripts/pre_demo_check.sh                        # 通过
+python3 scripts/open_pose.py --speed-scale 0.5     # 需已激活 .venv，成功
+ruff check . && pytest                             # 提交前检查
+python3 scripts/check_md_links.py                  # 文档链接
+python3 scripts/doc_index.py --check               # 台账一致性
+```
+
+### 真机
+
+**有动作**：`open_pose` 张开一次，`speed_scale=0.5`，24 V / 限流 1.50 A，手固定、周围无人。动作结束已回到全伸位，等待断电。
+
+### 限制 / 风险
+
+- Windows 侧 XCAN 无驱动（Code 28），控制完全依赖 usbipd；**每次重插适配器、重启 WSL 或 `usbipd detach` 后都要重新 attach**，attach 后不一定自动重新拉起 `can0`，需再跑 `./scripts/bringup_can.sh` 或依赖 `omnihand-can.service`。
+- `commu_except` 残留标志未清零，仍按 S25 处理（仅告警，建议下次断电重启后复核）。
+- 无触觉、无力闭环、掉线保持姿态、无硬件急停等既有风险不变。
+- 设备自报 125 Kbps 与实际链路不一致，后续以 `ip -details link show can0` 为准。
+- 本机 `usbutils` 缺失，`can_diag.sh` 的 USB 设备段落不完整。
+
+### 下一步
+
+1. 完成离场：保持张开 → 按电源 `ON/OFF` 断电（如需断开，Windows 侧 `usbipd detach --busid 2-1`）。
+2. 明天 W1 开始：高源/冯连鹏按 `docs/kickoff.md` 第一天流程各自跑环境与验收；负责人协助首推并盯 CI。
+3. 下次上机先 `./scripts/pre_demo_check.sh`，再跑 `fixed_demos.py --demo quick|pinch`（低速）。

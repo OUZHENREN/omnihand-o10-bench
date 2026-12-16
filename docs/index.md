@@ -9,19 +9,19 @@
 
 | 阶段 | 内容 | 状态 | 说明 |
 | :--- | :--- | :--- | :--- |
-| P0 | 环境与链路 | ✅ | CAN-FD 1M/5M、力控、免密、渲染 |
+| P0 | 环境与链路 | ✅ | CAN-FD 1M/5M、限力挤压、免密、渲染 |
 | P1 | Demo 1 抓取 | 🚧 | 4 类物体 ≥90%，高源主责 |
-| P2 | Demo 2 视觉 | ⬜ | 相机标定 + AprilTag + 上机，lead 主责 |
-| P3 | Demo 3 手内转 | ⬜ | 仿真 ≥90°，真机加分，冯主责 |
-| P4 | 交付 | ⬜ | 视频 + 报告 + 彩排（1.11 前） |
+| P2 | Demo 2 视觉 | ⬜ | Demo 1 稳定后接上，相机标定 + AprilTag，高源主责 |
+| P3 | Demo 3 手内转 | 🚧 | 仿真 ≥90° 达标、真机加分，冯连鹏主责 |
+| P4 | 交付 | ⬜ | 视频 + 报告 + 彩排（参考节点 1.11 前） |
 
 ## 2. 谁负责什么
 
 | 人 | 时间 | 主责 | 待办 |
 | :--- | :--- | :--- | :--- |
-| 负责人 | 统筹 | 架构 / CI / 文档 / 评审 / Demo 2 | [todos/lead.md](todos/lead.md) |
-| 高源 | 09:00–13:00 真机 | Demo 1 真机 / 标定 / 底座 CAD | [todos/gaoyuan.md](todos/gaoyuan.md) |
-| 冯连鹏 | 14:00–18:00 真机，其余仿真 | MuJoCo / Demo 3 / 关节映射 | [todos/fenglianpeng.md](todos/fenglianpeng.md) |
+| 负责人 | 统筹 | 架构 / 安全红线 / CI / 文档 / 评审 / 难题支持 | [todos/lead.md](todos/lead.md) |
+| 高源 | 09:00–13:00 真机 | Demo 1 真机 / 标定 / 底座 CAD / Demo 2 视觉抓取 | [todos/gaoyuan.md](todos/gaoyuan.md) |
+| 冯连鹏 | 14:00–18:00 真机，其余仿真 | MuJoCo / 关节映射 / Demo 3 手内转棱柱 | [todos/fenglianpeng.md](todos/fenglianpeng.md) |
 
 ## 3. 文档台账（谁写、谁看、什么时候看）
 
@@ -32,9 +32,9 @@
 | [开工手册](kickoff.md) | 负责人 | 高源、冯连鹏 | 第一天 | 3 步装好 + 第一周任务 |
 | [交接单](handover.md) | 负责人 | 所有人 | 换机器/新人 | clone→bootstrap→自检 |
 | [新人入门（装 WSL/VS Code/DSH）](onboarding.md) | 负责人 | 所有人 | 从零开始 | 已装好可跳过 |
-| [Git 分支与协作](GIT_WORKFLOW.md) | 负责人 | 所有人 | 第一次提交前 | 三层分支 + PR 规矩 |
+| [Git 分支与协作](GIT_WORKFLOW.md) | 负责人 | 所有人 | 第一次提交前 | 个人 dev/* + main 保护与里程碑合并 |
 | [首次上电与接线](first_power_on.md) | 高源 | 高源、冯连鹏 | 第一次上真机 | 接线/限流/自检/附录 |
-| [安全审计（23 项风险）](safety_audit.md) | 负责人 | 所有人 | 每次演示前 | 必读 + 检查清单 |
+| [安全审计（25 项风险）](safety_audit.md) | 负责人 | 所有人 | 每次演示前 | 必读 + 检查清单 |
 | [抓取力控与标定](grasp_control.md) | 高源 | 高源 | 调抓取参数 | 接触判据/电流标定/1.5A 表 |
 | [Demo 说明与分工排期](demos.md) | 负责人 | 所有人 | 规划与验收 | W1–W4 排期 |
 | [上机就绪清单](readiness.md) | 负责人 | 所有人 | 开工前 | 现状已更新 |
@@ -93,6 +93,7 @@
 | `scripts/install_git_hooks.sh` | 装 pre-push 钩子 | 负责人 |
 | `scripts/release.sh` | 打 tag + 生成 Release 说明 | 负责人 |
 | `scripts/gh_release_upload.sh` | 上传 Release 附件 | 负责人 |
+| `print/make_chessboard.py` | 生成棋盘格标定板 PDF | 负责人 |
 
 **Demo1**
 
@@ -108,10 +109,10 @@
 
 | 脚本 | 作用 | 负责人 |
 | :--- | :--- | :--- |
-| `demos/demo2_vision_grasp/calibrate_camera.py` | 相机标定 | 负责人 |
-| `demos/demo2_vision_grasp/detect_tags.py` | AprilTag 检测 | 负责人 |
-| `demos/demo2_vision_grasp/select.py` | 抓取位姿选择 | 负责人 |
-| `demos/demo2_vision_grasp/vision_grasp.py` | 视觉抓取串联 | 负责人 |
+| `demos/demo2_vision_grasp/calibrate_camera.py` | 相机标定 | 高源 |
+| `demos/demo2_vision_grasp/detect_tags.py` | AprilTag 检测 | 高源 |
+| `demos/demo2_vision_grasp/select.py` | 抓取位姿选择 | 高源 |
+| `demos/demo2_vision_grasp/vision_grasp.py` | 视觉抓取串联 | 高源 |
 
 **仿真**
 
@@ -128,8 +129,8 @@
 09:00 站会 10 分钟 → 上机前 ./scripts/pre_demo_check.sh
 上午 高源真机（09:00–13:00） / 下午 冯连鹏真机（14:00–18:00）
 收工  python3 scripts/open_pose.py --yes → 断电 → git commit 存档 → 群里打卡
-       日志 21:30 自动生成（docs/worklogs/，一天一篇）
-推送  本地 commit 随便存；远程只在“一块功能做完”时 git push
+       工作日志记录在 docs/worklogs/YYYY-MM/（一天一篇）
+推送  本地 commit 随便存；远程只在“一块功能做完”时 git push origin dev/<名字>
 ```
 
 ## 6. 关键决策（详见 [decisions.md](decisions.md)）

@@ -6,16 +6,16 @@
 # audience: 谁需要读
 
 stages:
-  - { id: P0, name: 环境与链路, status: done, detail: CAN-FD 1M/5M、力控、免密、渲染 }
+  - { id: P0, name: 环境与链路, status: done, detail: CAN-FD 1M/5M、限力挤压、免密、渲染 }
   - { id: P1, name: Demo 1 抓取, status: doing, detail: 4 类物体 ≥90%，高源主责 }
-  - { id: P2, name: Demo 2 视觉, status: pending, detail: 相机标定 + AprilTag + 上机，lead 主责 }
-  - { id: P3, name: Demo 3 手内转, status: pending, detail: 仿真 ≥90°，真机加分，冯主责 }
-  - { id: P4, name: 交付, status: pending, detail: 视频 + 报告 + 彩排（1.11 前） }
+  - { id: P2, name: Demo 2 视觉, status: pending, detail: Demo 1 稳定后接上，相机标定 + AprilTag，高源主责 }
+  - { id: P3, name: Demo 3 手内转, status: doing, detail: 仿真 ≥90° 达标、真机加分，冯连鹏主责 }
+  - { id: P4, name: 交付, status: pending, detail: 视频 + 报告 + 彩排（参考节点 1.11 前） }
 
 people:
-  - { id: lead, name: 负责人, slot: 统筹, scope: 架构 / CI / 文档 / 评审 / Demo 2 }
-  - { id: gaoyuan, name: 高源, slot: "09:00–13:00 真机", scope: Demo 1 真机 / 标定 / 底座 CAD }
-  - { id: fenglianpeng, name: 冯连鹏, slot: "14:00–18:00 真机，其余仿真", scope: MuJoCo / Demo 3 / 关节映射 }
+  - { id: lead, name: 负责人, slot: 统筹, scope: 架构 / 安全红线 / CI / 文档 / 评审 / 难题支持 }
+  - { id: gaoyuan, name: 高源, slot: "09:00–13:00 真机", scope: Demo 1 真机 / 标定 / 底座 CAD / Demo 2 视觉抓取 }
+  - { id: fenglianpeng, name: 冯连鹏, slot: "14:00–18:00 真机，其余仿真", scope: MuJoCo / 关节映射 / Demo 3 手内转棱柱 }
 
 docs:
   - { path: docs/index.md,            title: 项目总览（自动生成）, owner: lead, audience: [all], when: 随时, note: 唯一入口，不要手改 }
@@ -24,9 +24,9 @@ docs:
   - { path: docs/kickoff.md,          title: 开工手册,           owner: lead, audience: [gaoyuan, fenglianpeng], when: 第一天, note: 3 步装好 + 第一周任务 }
   - { path: docs/handover.md,         title: 交接单,             owner: lead, audience: [all], when: 换机器/新人, note: clone→bootstrap→自检 }
   - { path: docs/onboarding.md,       title: 新人入门（装 WSL/VS Code/DSH）, owner: lead, audience: [all], when: 从零开始, note: 已装好可跳过 }
-  - { path: docs/GIT_WORKFLOW.md,     title: Git 分支与协作,     owner: lead, audience: [all], when: 第一次提交前, note: 三层分支 + PR 规矩 }
+  - { path: docs/GIT_WORKFLOW.md,     title: Git 分支与协作,     owner: lead, audience: [all], when: 第一次提交前, note: 个人 dev/* + main 保护与里程碑合并 }
   - { path: docs/first_power_on.md,   title: 首次上电与接线,     owner: gaoyuan, audience: [gaoyuan, fenglianpeng], when: 第一次上真机, note: 接线/限流/自检/附录 }
-  - { path: docs/safety_audit.md,     title: 安全审计（23 项风险）, owner: lead, audience: [all], when: 每次演示前, note: 必读 + 检查清单 }
+  - { path: docs/safety_audit.md,     title: 安全审计（25 项风险）, owner: lead, audience: [all], when: 每次演示前, note: 必读 + 检查清单 }
   - { path: docs/grasp_control.md,    title: 抓取力控与标定,     owner: gaoyuan, audience: [gaoyuan], when: 调抓取参数, note: 接触判据/电流标定/1.5A 表 }
   - { path: docs/demos.md,            title: Demo 说明与分工排期, owner: lead, audience: [all], when: 规划与验收, note: W1–W4 排期 }
   - { path: docs/readiness.md,        title: 上机就绪清单,       owner: lead, audience: [all], when: 开工前, note: 现状已更新 }
@@ -70,10 +70,11 @@ scripts:
   - { path: demos/demo1_grasp/sweep_grasp.py,    group: Demo1, title: 参数扫描,             owner: gaoyuan }
   - { path: demos/demo1_grasp/analyze_results.py, group: Demo1, title: 结果分析出图,        owner: gaoyuan }
   - { path: demos/demo1_grasp/poses.py,          group: Demo1, title: 姿态库,               owner: gaoyuan }
-  - { path: demos/demo2_vision_grasp/calibrate_camera.py, group: Demo2, title: 相机标定,     owner: lead }
-  - { path: demos/demo2_vision_grasp/detect_tags.py,      group: Demo2, title: AprilTag 检测, owner: lead }
-  - { path: demos/demo2_vision_grasp/select.py,           group: Demo2, title: 抓取位姿选择,  owner: lead }
-  - { path: demos/demo2_vision_grasp/vision_grasp.py,     group: Demo2, title: 视觉抓取串联,  owner: lead }
+  - { path: demos/demo2_vision_grasp/calibrate_camera.py, group: Demo2, title: 相机标定,     owner: gaoyuan }
+  - { path: demos/demo2_vision_grasp/detect_tags.py,      group: Demo2, title: AprilTag 检测, owner: gaoyuan }
+  - { path: demos/demo2_vision_grasp/select.py,           group: Demo2, title: 抓取位姿选择,  owner: gaoyuan }
+  - { path: demos/demo2_vision_grasp/vision_grasp.py,     group: Demo2, title: 视觉抓取串联,  owner: gaoyuan }
+  - { path: print/make_chessboard.py,                     group: 工具,  title: 生成棋盘格标定板 PDF, owner: lead }
   - { path: sim/load_model.py,     group: 仿真, title: 加载 MuJoCo 模型,  owner: fenglianpeng }
   - { path: sim/urdf_check.py,     group: 仿真, title: URDF 与限位一致性, owner: fenglianpeng }
   - { path: sim/tune_pinch.py,     group: 仿真, title: 搜捏合姿态,        owner: fenglianpeng }

@@ -41,6 +41,7 @@ def main() -> int:
             print("已取消。")
             return 0
 
+    hand.release()
     hand.open_pose(speed_scale=args.speed_scale)
     print("✅ 五指已张开到全伸位，现在可以按电源绿色 ON/OFF 键断电。")
     return 0

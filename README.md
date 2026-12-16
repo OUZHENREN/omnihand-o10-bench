@@ -11,8 +11,7 @@
   详见 [docs/official.md](docs/official.md)。
 - **通信**：全员统一走 **CAN-FD**（Ubuntu 24.04 + Linux SocketCAN `can0`，仲裁 1 Mbps / 数据 5 Mbps，
   采样点 80% / 75%），不经过 RS485 过渡。
-- **寒假范围**：不上 CS625 机械臂，桌面固定工位**先做通 Demo 1**（抓取 + 抗扰动）；
-  Demo 2（视觉）与 Demo 3（手内转棱柱）**暂停**，视 Demo 1 进度与硬件到货再启动；Demo 4 顺延至年后。
+- **寒假范围**：不上 CS625 机械臂，桌面固定工位按 W1–W4 参考节奏推进——高源主责 **Demo 1**（多形态抓取与抗扰动），稳定后顺接 **Demo 2**（AprilTag 视觉引导抓取）；冯连鹏同步推进 MuJoCo 仿真对齐与 **Demo 3**（手内转棱柱，仿真 ≥90° 达标、真机加分）；Demo 4 顺延至年后。
 - **官方仓库参考**：
   - SDK（C++/Python/ROS 2）：https://github.com/AgibotTech/agilink_omnihand_sdk
   - URDF / 3D 模型：https://github.com/AgibotTech/agilink_omnihand_description
@@ -28,9 +27,9 @@
 ## 排班与分工（详见 [docs/demos.md](docs/demos.md)）
 | 成员 | 真机时段 | 主责模块 | 设备 |
 | :--- | :--- | :--- | :--- |
-| 负责人 | 联合验收 | 统筹排期、安全红线、代码评审、`main` 合并、难题支持 | — |
-| 高源 | 上午 `09:00–13:00` | 硬件链路、桌面底座 CAD/打印、Demo 1 & Demo 2 | RTX 3060 Laptop（6 GB） |
-| 冯连鹏 | 下午 `14:00–18:00` | MuJoCo 仿真对齐、关节映射、Demo 3 | RTX 5060 Laptop（8 GB） |
+| 负责人 | 联合验收 | 统筹排期、安全红线、代码评审、`main` 合并、CI 与文档支持 | — |
+| 高源 | 上午 `09:00–13:00` | 硬件链路、桌面底座 CAD/打印、**Demo 1 抓取**与 **Demo 2 视觉抓取** | RTX 3060 Laptop（6 GB） |
+| 冯连鹏 | 下午 `14:00–18:00` | MuJoCo 仿真对齐、关节映射、**Demo 3 手内转棱柱** | RTX 5060 Laptop（8 GB） |
 
 > 第三名成员未定，暂不排班；文档、道具与第 5 周陌生人复现验收由负责人兜底。
 
@@ -39,9 +38,10 @@
 # 0. 环境体检（新人第一天先跑这个）
 ./scripts/self_check.sh
 
-# 1. 一键初始化：系统依赖 + .venv + 安装本包 + 拉取官方 SDK 到 third_party/
+# 1. 一键初始化：系统依赖 + .venv + PyTorch + 本包依赖 + 官方 SDK + Git 钩子
 #    （官方 URDF / MJCF / STL 已随仓库放在 assets/，无需再拉）
-./scripts/setup_env.sh
+./scripts/bootstrap.sh --role all
+sudo ./scripts/setup_permissions.sh   # 一次性免密，之后 CAN/真机不再要 sudo
 source .venv/bin/activate
 
 # 2. 拉起 SocketCAN 接口（1 Mbps 仲裁域 / 5 Mbps 数据域，采样点 80%/75%）
@@ -71,15 +71,15 @@ pytest
   - `hardware.py`：只读探测（机型、触觉传感器）
   - `urdf.py`：URDF 解析与限位对照
 - `scripts/`：环境初始化、CAN 拉起、上机自检、张开五指
-- `tests/`：纯逻辑单测（67 项，不需要真机，CI 自动跑）
-- `sim/`：MuJoCo 目录——`load_model.py`（加载/静态检查/可视化）、`urdf_check.py`（限位校验）、`JOINT_MAPPING.md`（映射表模板）
-- `demos/`：Demo 1 抓握/扫描脚本、Demo 2 视觉链路（暂停）、Demo 3/4 说明
+- `tests/`：纯逻辑单测（不需要真机，CI 自动跑）
+- `sim/`：MuJoCo 目录——`load_model.py`（加载/静态检查/可视化）、`urdf_check.py`（限位校验）、`tune_pinch.py`、`train_smoke.py`、`JOINT_MAPPING.md`
+- `demos/`：Demo 1 抓握/演示/扫描脚本、Demo 2 视觉检测与标定脚本、Demo 3/4 说明
+- `print/`：相机标定棋盘格 PDF 与生成脚本 `make_chessboard.py`
 - `references/`：按需拉取的开源参考仓库（`scripts/fetch_references.sh`，不入库）
 - `cad/`：桌面三姿态快拆底座与支架 CAD
-- `docs/`：Git 分支规范与每日交接打卡模板
 - `assets/omnihand_description/`：官方 URDF / xacro / **MuJoCo 模型** / STL 网格快照（Apache-2.0，可离线用）
 - `third_party/`：官方 `agilink_omnihand_sdk`（由脚本拉取，已加入 `.gitignore`，不入库）
-- `docs/`：文档入口，见下
+- `docs/`：文档入口与台账（总览见 [docs/index.md](docs/index.md)）
 
 ## 文档入口
 - [docs/README.md](docs/README.md)：总导航 + 本周待办
@@ -95,15 +95,14 @@ pytest
 - [AGENTS.md](AGENTS.md)：项目约定（范围、复用优先、安全红线、提交检查）
 
 ## 运动控制说明
-`SafeOmniHand.move_to()` 是**闭环限速**：每个控制周期读回当前角度，按
-「名义关节速度 × 控制周期」推进，单步再受 `max_step_rad` 兜底；读回滞后时会自动变慢，不会越跑越快。
+`SafeOmniHand.move_to()` 默认采用 **`stream` 轨迹流送**（50 Hz 定时插值 + smoothstep 缓动 + 逐点限位裁剪 + 中途过温/接触监控 + 末端读回校验，CAN-FD 实测稳定 46 Hz）；旧的逐周期读反馈模式保留为 `closed_loop`（高频下易受读回往返拖慢）。
 
 限速基准取自官方产品页的**最小开合时间 0.7 s（Typ）**：1.48 rad / 0.7 s ≈ 2.1 rad/s，
 保守取整为默认 `safety.max_joint_speed_rad_s: 2.0`（另有规格书写 0.5 s，取更保守的一版）。
 官方 Python API 表的「速度限制」列写的是 0.164 / 0.308 rad/s，与开合时间对不上（差一个数量级），
 因此该列**只作存档、不参与限速**。
 
-上机后可按实测微调 `safety.speed_scale`（1 → 1.5 → 2 逐档试，以跟手、不抖动、不失步为准），
+上机后可按实测微调 `safety.speed_scale`（0.5 → 1.0 → 1.5 逐档试，以跟手、不抖动、不失步为准），
 不要直接删掉限速。
 
 `open_pose()` 是**张开五指**（全伸位，目标角 0.0 rad），不是把手指收拢；每日离场断电前执行。
@@ -113,11 +112,12 @@ pytest
 pip install -e ".[dev]"
 pytest
 ```
-CI 见 `.github/workflows/ci.yml`：Python 3.10 / 3.12 跑纯逻辑单测 + 脚本语法检查，不接硬件。
+CI 见 `.github/workflows/ci.yml`：Python 3.10 / 3.12 跑纯逻辑单测 + 脚本语法/执行位/台账校验，不接硬件。
 
 ## 已知限制
-- `demos/`、`cad/` 仍以说明为主；`sim/` 目前只有 URDF 校验，MuJoCo 模型加载由冯连鹏落地（模型已在 `assets/`）。
-- 标准版无触觉，Demo 2/3 的接触反馈只能靠视觉与电流/位置间接判断，方案上需提前考虑。
+- 官方 `mix_control_by_pt` 混控在本机固件上不驱动电机，限力抓取改用 `squeeze_to_current`（位置流送 + 电流监控 + 到限回退 + 力收敛）。
+- 标准版无触觉，Demo 1/2/3 的接触反馈只能靠电流、位置误差与视觉间接判断。
+- 桌面底座 CAD 与 Demo 3 仿真环境待师弟在 W1–W3 落地。
 
 ## 环境与交付（2026-12-16 起）
 

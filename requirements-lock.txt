@@ -1,7 +1,7 @@
 # 由 scripts/export_env.sh 生成，不要手改
 #
 # 用法（必须先装 torch，否则 pip 会拉约 2 GB 的 CUDA 版）：
-#   pip install --index-url https://download.pytorch.org/whl/cpu torch      # 有 GPU 用 .../cu124
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch      # 有 GPU 用 .../cu128
 #   pip install -r requirements-lock.txt
 #   pip install -e .
 #   ./scripts/fetch_sdk.sh        # 官方 omnihand 包单独装

@@ -27,7 +27,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from core_sdk import SafeOmniHand  # noqa: E402
 from demos.demo1_grasp.grasp_demo import CSV_HEADER  # noqa: E402
-from demos.demo1_grasp.poses import POSES, get_pose, validate_pose  # noqa: E402
+from demos.demo1_grasp.poses import available_poses, get_pose, validate_pose  # noqa: E402
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
@@ -71,8 +71,9 @@ def ask_result() -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Demo 1 闭合深度扫描")
     parser.add_argument("--config", default="config/o10_config.yaml")
+    parser.add_argument("--connection", choices=["socketcan", "zlgcan", "usb"], default=None)
     parser.add_argument("--object", default="海绵块")
-    parser.add_argument("--pose", default="power", choices=sorted(POSES))
+    parser.add_argument("--pose", default="power", choices=sorted(available_poses()))
     parser.add_argument("--depths", nargs="+", type=float, default=[0.7, 0.8, 0.9, 1.0])
     parser.add_argument("--hold", type=float, default=1.0)
     parser.add_argument("--speed-scale", type=float, default=None)
@@ -96,19 +97,28 @@ def main() -> int:
         print("\n[dry-run] 未连接硬件。确认后加 --yes 执行。")
         return 0
 
-    hand = SafeOmniHand.from_yaml(args.config)
+    hand = SafeOmniHand.from_yaml(args.config, connection=args.connection)
     if not hand.init():
         print("❌ 初始化失败：检查 24V 供电、can0、接线。", file=sys.stderr)
         return 1
 
     print("\n⚠️ 即将运动：确认限流 1.50 A、底座固定、手部无人。")
+    pre = hand.preflight()
+    print(f"[preflight] 温度峰值 {pre['peak_temperature_c']}℃  电流 {pre['currents']}")
     rows = []
     try:
         for depth, pose in plan:
             hand.move_to(get_pose("open"), speed_scale=args.speed_scale)
             hand.move_to(get_pose("pre_grasp"), speed_scale=args.speed_scale)
             hand.move_to(pose, speed_scale=args.speed_scale)
-            time.sleep(max(0.0, args.hold))
+            deadline = time.monotonic() + max(0.0, args.hold)
+            peak = 0
+            while time.monotonic() < deadline:
+                peak = max(peak, max(hand.get_currents(), default=0))
+                time.sleep(0.1)
+            grasp_angles = hand.get_active_angles()
+            # 先张开五指再等待人工判定，避免长时间夹持等输入导致发热
+            hand.open_pose(speed_scale=args.speed_scale)
 
             result = ask_result()
             rows.append(
@@ -121,14 +131,20 @@ def main() -> int:
                     if args.speed_scale is not None
                     else hand.speed_scale,
                     "hold_s": args.hold,
+                    "hold_current_ma": "",
+                    "contact_current_ma": "",
+                    "contacted": "",
+                    "peak_current_ma": peak,
+                    "grasp_mode": "sweep_position",
+                    "final_angles": " ".join(f"{v:.3f}" for v in grasp_angles),
                     "result": result,
                     "notes": f"depth={depth:.2f}",
                 }
             )
-            hand.open_pose(speed_scale=args.speed_scale)
     except KeyboardInterrupt:
         print("\n已中断，正在张开五指 ...", file=sys.stderr)
     finally:
+        hand.release()
         hand.open_pose(speed_scale=args.speed_scale)
 
     if args.record and rows:

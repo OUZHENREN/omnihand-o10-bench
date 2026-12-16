@@ -6,21 +6,29 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VAULT="${1:-/mnt/h/我的云端硬盘/Obsidian_Vault/OY/Do be do be do/04-课题与项目/06_omnihand灵巧手开发}"
+VAULT="${1:-${OMNIHAND_OBSIDIAN_VAULT:-}}"
+if [ -z "${VAULT}" ]; then
+    echo "❌ 未指定 Obsidian 目标目录。" >&2
+    echo "   用法：./scripts/sync_obsidian.sh /path/to/your/obsidian/folder" >&2
+    echo "   或在 ~/.bashrc 中设置：export OMNIHAND_OBSIDIAN_VAULT=\"/mnt/h/你的库路径/omnihand\"" >&2
+    exit 2
+fi
 
-# H: 是云盘，WSL 的 9p 挂载会偶发失效（"No such device"）。
-# 这时改用 Windows 侧 Copy-Item 写入，避免日志当天写不进库。
+# 云盘在 WSL 的 9p 挂载会偶发失效（"No such device"）。
+# 若目标是 /mnt/<盘符>/... 且挂载不可用，改用 Windows 侧 Copy-Item 写入。
 PS="${PS:-/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe}"
 if [ ! -d "${VAULT}" ]; then
-    if [ -x "${PS}" ]; then
-        echo "⚠️ /mnt/h 未挂载，改用 Windows 侧写入：${VAULT}"
-        WIN="${VAULT/#\/mnt\/h/H:}"
-        WIN="${WIN//\//\\}"
+    if [[ "${VAULT}" =~ ^/mnt/([a-zA-Z])/(.*)$ ]] && [ -x "${PS}" ]; then
+        DRIVE="${BASH_REMATCH[1]^}"
+        SUBPATH="${BASH_REMATCH[2]}"
+        WIN="${DRIVE}:\\${SUBPATH//\//\\}"
+        echo "⚠️ ${VAULT} 挂载不可用，改用 Windows 侧写入：${WIN}"
         copy_win() {
             local src="$1" dst="$2"
             local tmp="${TMPDIR:-/tmp}/obs_$$_$(basename "$dst")"
             cp "$src" "$tmp"
             "${PS}" -NoProfile -Command "\$d='$WIN\\$dst'; New-Item -ItemType Directory -Force -Path (Split-Path -Parent \$d) > \$null; Copy-Item -LiteralPath '$(wslpath -w "$tmp")' -Destination \$d -Force" >/dev/null
+            rm -f "$tmp"
         }
         copy_win "${REPO_ROOT}/docs/worklogs/README.md" "工作日志\\README.md"
         ( cd "${REPO_ROOT}/docs/worklogs"; find . -type f -name '*.md' ! -name README.md -print0 |

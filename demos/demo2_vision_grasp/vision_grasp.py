@@ -13,13 +13,14 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
 from core_sdk import SafeOmniHand  # noqa: E402
-from demos.demo1_grasp.poses import POSES, get_pose  # noqa: E402
+from demos.demo1_grasp.poses import available_poses, get_pose  # noqa: E402
 from demos.demo2_vision_grasp.detect_tags import detect_once  # noqa: E402
 from demos.demo2_vision_grasp.select import choose_pose, load_tag_map  # noqa: E402
 
@@ -29,9 +30,11 @@ DEFAULT_MAP = Path(__file__).resolve().parent / "tag_map.yaml"
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Demo 2 视觉引导抓取")
     parser.add_argument("--config", default="config/o10_config.yaml")
+    parser.add_argument("--connection", choices=["socketcan", "zlgcan", "usb"], default=None)
     parser.add_argument("--map", default=str(DEFAULT_MAP), help="tag_map.yaml 路径")
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--tag-size", type=float, default=0.04)
+    parser.add_argument("--hold", type=float, default=1.0, help="抓取后保持秒数")
     parser.add_argument("--speed-scale", type=float, default=None)
     parser.add_argument("--yes", action="store_true", help="确认真机运动（默认 dry-run）")
     return parser.parse_args()
@@ -59,8 +62,12 @@ def main() -> int:
             print(f"   tag_id={det.tag_id} center=({det.center_x:.0f},{det.center_y:.0f})")
         return 1
 
-    if choice.pose not in POSES:
-        print(f"❌ tag_map 里的姿态 {choice.pose!r} 不存在，可选：{', '.join(POSES)}", file=sys.stderr)
+    known_poses = available_poses()
+    if choice.pose not in known_poses:
+        print(
+            f"❌ tag_map 里的姿态 {choice.pose!r} 不存在，可选：{', '.join(sorted(known_poses))}",
+            file=sys.stderr,
+        )
         return 2
 
     print(
@@ -72,17 +79,22 @@ def main() -> int:
         print("\n[dry-run] 未连接硬件。确认后加 --yes 执行。")
         return 0
 
-    hand = SafeOmniHand.from_yaml(args.config)
+    hand = SafeOmniHand.from_yaml(args.config, connection=args.connection)
     if not hand.init():
         print("❌ 初始化失败：检查 24V 供电、can0、接线。", file=sys.stderr)
         return 1
 
     print("⚠️ 即将运动：确认限流 1.50 A、底座固定、手部无人。")
+    pre = hand.preflight()
+    print(f"[preflight] 温度峰值 {pre['peak_temperature_c']}℃  电流 {pre['currents']}")
     try:
         hand.move_to(get_pose("open"), speed_scale=args.speed_scale)
         hand.move_to(get_pose("pre_grasp"), speed_scale=args.speed_scale)
         hand.move_to(get_pose(choice.pose), speed_scale=args.speed_scale)
+        if args.hold > 0:
+            time.sleep(args.hold)
     finally:
+        hand.release()
         hand.open_pose(speed_scale=args.speed_scale)
 
     print("✅ 完成，已回到张开位。")

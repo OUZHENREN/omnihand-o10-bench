@@ -9,11 +9,11 @@
 - `assets/omnihand_description/mjcf/scene.xml`：双手 + 地面场景
 - `assets/omnihand_description/meshes/`：STL 网格
 
-## 本周目标（12.11 – 12.13）
+## W1 目标（12.17–12.21，参考节奏）
 
-1. 用 MuJoCo 加载右手模型，确认 16 个关节（10 主动 + 6 被动）与自由度数量。
-2. 核对并输出《真机与 MuJoCo 关节 ID / 角度映射表》，确认关节正负方向与限位一致。
-3. 在场景里加一张桌面和一块棱柱刚体，先让手指能稳定碰到物体（Demo 3 的前置）。
+1. 在 WSL 下跑通 `sim/load_model.py`（`nq=32, nu=20`）与 `sim/train_smoke.py`（RTX 5060 装 `cu128` 版 torch）。
+2. 对照 `sim/JOINT_MAPPING.md` 完成 MuJoCo 与真机关节方向/限位的并排截图确认。
+3. 在 `sim/demo3/` 搭起桌面与棱柱刚体场景，让手指能稳定接触物体。
 
 ## 加载与可视化
 

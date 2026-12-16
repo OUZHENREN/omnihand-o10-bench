@@ -320,3 +320,23 @@ check_md_links.py         ✅
 3. 打印棋盘格（`print/` 三张，A4 9×6 25 mm 为默认），相机到货后做 `calibrate_camera.py`。
 4. 线束加固：绿色端子拧紧 + PVC 电工胶布缠 3–4 层 + CAN 与 XT30 分束固定（避免拉力落在铜丝上）。
 5. 长期：GH1.25 3P / PH2.0 带线插头到货后替换剪线接法。
+
+---
+
+## 交接前全仓逐文件审计、代码修复与真机复测（19:20–20:10）
+
+### 修复清单
+
+| 维度 | 修复内容 |
+| :--- | :--- |
+| 核心安全层 (`core_sdk/`) | 修复 `squeeze_to_current` 缺初始化/温度检查、负向关节外推方向反向与力收敛微调符号反转；修复 `_move_to_stream` 接触回退覆盖 `last_move_info` 与零距离未重置状态；移除 `_move_to_closed_loop` 双重 sleep |
+| Demo 业务脚本 (`demos/`) | 修复 `grasp_demo.py --record` 因 `CSV_HEADER` 缺 `grasp_mode` 崩溃与 `final_angles` 在张开后才读；修正 `fixed_demos.py` `--connection` 误写 `rs485`；补齐 `sweep_grasp.py` / `vision_grasp.py` 的 `preflight`/`release`/保持时间与张开后再等人工输入；`detect_tags.py --save-frame` 补绘检测框 |
+| 运维与标定脚本 (`scripts/`, `sim/`, `print/`) | 修复 `self_check.sh` `head()` 覆盖 `/usr/bin/head`；修复 `bootstrap.sh` 不解析空格参数 `--role sim/real` 并自动装本地 `pre-push` 钩子；修复 `setup_permissions.sh` 用 `-type f` 找不到 `.venv` 软链；GPU torch 索引由 `cu124` 升级为 `cu128`（兼容 RTX 5060 Blackwell `sm_120`）；`pre_demo_check.sh`/`smoke_real.sh` 支持免 sudo 与 `peak_usb`/`gs_usb` 双驱动；`calibrate_grasp.py` 补 `try/finally` 与干跑拦截并切换为 `squeeze_to_current`；`calibrate_poses.py --capture` 增加边界噪声裁剪；`sim/load_model.py --static` 递归展开 `<include>` 真实检出 32 关节；补齐 `print/make_chessboard.py` 执行位 |
+| 协作、文档与脱敏 | 全仓统一分工（Demo 1 & 2 归高源，Demo 3 归冯连鹏，W1–W4 宽松参考节奏）与新版简化 Git 流程；补全 `.github/CODEOWNERS`（`@HO0633` 高源、`@triste3041` 冯连鹏）；清理 `.vscode/tasks.json` 重复项；`sync_obsidian.sh` 与 `onboarding.md` 去除个人云盘路径改用 `OMNIHAND_OBSIDIAN_VAULT`；历史日志与上电文档序列号脱敏 |
+| 远端 `main` 强保护 | 保持仓库 Public 使免费版服务端保护生效；改造 `protect-main` 规则集仅放行仓库 Admin（`@OUZHENREN`）直推 `main`，协作者禁推且 PR 须负责人审批 + CI 通过 |
+
+### 真机复测（24.00 V / 限流 1.50 A，免 sudo）
+
+- 免密只读预检：`./scripts/pre_demo_check.sh` 与 `./scripts/smoke_real.sh` 均无需 `sudo` 全绿通过（温度峰值 44 ℃，空载电流 0–8 mA）。
+- **10 主动关节逐一微动核对**（`speed_scale=0.35`）：10/10 方向与限位均与 `core_sdk/limits.py` 及 MuJoCo `scene.xml` 一致，最大非目标串扰 ≤0.018 rad，数据已记入 `sim/JOINT_MAPPING.md`。
+- 端到端业务实测：`fixed_demos`（`quick` 41–46 mA / `pinch` 57–60 mA）、`grasp_demo --record` 接触与挤压两路均正常落盘并复核 CSV 后清理临时文件，最终 `open_pose.py --yes` 平滑回全伸位。

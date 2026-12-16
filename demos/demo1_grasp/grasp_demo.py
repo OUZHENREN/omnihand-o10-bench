@@ -26,7 +26,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from core_sdk import SafeOmniHand  # noqa: E402
+from core_sdk import SafeOmniHand, SafetyError  # noqa: E402
 from demos.demo1_grasp.poses import (  # noqa: E402
     available_poses,
     get_pose,
@@ -46,6 +46,7 @@ CSV_HEADER = [
     "contact_current_ma",
     "contacted",
     "peak_current_ma",
+    "grasp_mode",
     "final_angles",
     "result",
     "notes",
@@ -55,6 +56,12 @@ CSV_HEADER = [
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Demo 1 抓握最小闭环")
     parser.add_argument("--config", default="config/o10_config.yaml", help="配置文件")
+    parser.add_argument(
+        "--connection",
+        choices=["socketcan", "zlgcan", "usb"],
+        default=None,
+        help="覆盖配置中的连接方式",
+    )
     parser.add_argument("--object", default="海绵块", help="测试物体名（影响推荐姿态）")
     parser.add_argument("--pose", default=None, help=f"指定姿态，可选：{', '.join(sorted(available_poses()))}")
     parser.add_argument("--hold", type=float, default=1.0, help="闭合后保持秒数")
@@ -119,7 +126,7 @@ def main() -> int:
         print("\n[dry-run] 未连接硬件。确认后加 --yes 执行。")
         return 0
 
-    hand = SafeOmniHand.from_yaml(args.config)
+    hand = SafeOmniHand.from_yaml(args.config, connection=args.connection)
     if not hand.init():
         print("❌ 初始化失败：检查 24V 供电、can0、CAN_H/CAN_L。", file=sys.stderr)
         return 1
@@ -129,13 +136,22 @@ def main() -> int:
     print(f"[preflight] 温度峰值 {pre['peak_temperature_c']}℃  电流 {pre['currents']}")
     info: dict[str, object] = {}
     peak = 0
+    grasp_angles: list[float] = []
+    hold_current_used = (
+        args.squeeze_current
+        if args.squeeze_current is not None
+        else (args.hold_current if args.hold_current is not None else hand.hold_current_ma)
+    )
+    contact_current_used = (
+        args.contact_current if args.contact_current is not None else hand.contact_current_ma
+    )
     try:
         for name in ("open", "pre_grasp"):
             print(f"→ 移动到 {name}")
             hand.move_to(get_pose(name), speed_scale=args.speed_scale)
             time.sleep(0.2)
 
-        if args.squeeze_current:
+        if args.squeeze_current is not None:
             print(f"→ 电流限力挤压到 {pose_name}（限 {args.squeeze_current} mA）")
             info = hand.squeeze_to_current(
                 get_pose(pose_name),
@@ -150,7 +166,7 @@ def main() -> int:
             hand.move_to(get_pose(pose_name), speed_scale=args.speed_scale)
             info = {"contacted": None, "reason": "position_only"}
         else:
-            print(f"→ 力位混合闭合到 {pose_name}（接触阈值 {args.contact_current or hand.contact_current_ma} mA）")
+            print(f"→ 接触检测闭合到 {pose_name}（接触阈值 {contact_current_used} mA）")
             info = hand.close_until_contact(
                 get_pose(pose_name),
                 speed_scale=args.speed_scale,
@@ -160,19 +176,28 @@ def main() -> int:
             peaks = info.get("currents_after") or []
             peak = max(peaks, default=0)
 
-        print(f"→ 保持 {args.hold}s（保持电流 {args.hold_current or hand.hold_current_ma} mA）")
+        print(f"→ 保持 {args.hold}s（目标电流上限 {hold_current_used} mA）")
         deadline = time.monotonic() + args.hold
         max_peak = peak
         while time.monotonic() < deadline:
             max_peak = max(max_peak, max(hand.get_currents(), default=0))
             time.sleep(0.1)
         peak = max_peak
+        grasp_angles = hand.get_active_angles()
         result, notes = args.result, str(info.get("reason", ""))
 
     except KeyboardInterrupt:
         result, notes = "aborted", "operator interrupt"
         print("\n已中断，正在张开五指 ...", file=sys.stderr)
+    except SafetyError as exc:
+        result, notes = "fail", str(exc)
+        print(f"\n❌ 安全层中止：{exc}", file=sys.stderr)
     finally:
+        if not grasp_angles:
+            try:
+                grasp_angles = hand.get_active_angles()
+            except Exception:  # noqa: BLE001
+                grasp_angles = []
         hand.release()
         hand.open_pose(speed_scale=args.speed_scale)
 
@@ -185,12 +210,12 @@ def main() -> int:
                 "pose": pose_name,
                 "speed_scale": args.speed_scale if args.speed_scale is not None else hand.speed_scale,
                 "hold_s": args.hold,
-                "hold_current_ma": args.hold_current or hand.hold_current_ma,
-                "contact_current_ma": args.contact_current or hand.contact_current_ma,
+                "hold_current_ma": hold_current_used,
+                "contact_current_ma": contact_current_used,
                 "contacted": info.get("contacted"),
                 "peak_current_ma": peak,
-                "grasp_mode": "squeeze" if args.squeeze_current else ("position" if args.position_only else "contact"),
-                "final_angles": " ".join(f"{v:.3f}" for v in hand.get_active_angles()),
+                "grasp_mode": "squeeze" if args.squeeze_current is not None else ("position" if args.position_only else "contact"),
+                "final_angles": " ".join(f"{v:.3f}" for v in grasp_angles),
                 "result": result,
                 "notes": notes,
             }
@@ -198,7 +223,9 @@ def main() -> int:
         print(f"[record] 已写入 {path}")
 
     print("✅ 完成，已回到张开位。")
-    return 0 if result == "ok" else 130
+    if result == "aborted":
+        return 130
+    return 0 if result == "ok" else 1
 
 
 if __name__ == "__main__":

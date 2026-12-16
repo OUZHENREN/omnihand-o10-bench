@@ -72,7 +72,7 @@ def main() -> int:
         print("❌ 初始化失败：请检查 24V 供电、can0 是否 UP、CAN_H/CAN_L 是否接反。", file=sys.stderr)
         return 1
 
-    print("\n✅ SocketCAN 初始化成功")
+    print(f"\n✅ 连接初始化成功（connection={hand.connection}）")
     vendor_info = hand.get_vendor_info()
     device_info = hand.get_device_info()
     print(f"[厂商] {vendor_info}")

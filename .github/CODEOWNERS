@@ -1,15 +1,17 @@
 # 默认负责人
-*                       @OUZHENREN
+*                             @OUZHENREN
 
 # 安全层与配置：只有负责人能改
-/core_sdk/              @OUZHENREN
-/config/                @OUZHENREN
+/core_sdk/                    @OUZHENREN
+/config/                      @OUZHENREN
 
-# 分工（把下面两个用户名换成两位师弟的 GitHub 账号）
-/demos/demo1_grasp/     @OUZHENREN
-/sim/                   @OUZHENREN
-/demos/demo2_vision_grasp/ @OUZHENREN
+# 分工：@HO0633 = 高源，@triste3041 = 冯连鹏
+/demos/demo1_grasp/           @HO0633 @OUZHENREN
+/demos/demo2_vision_grasp/    @HO0633 @OUZHENREN
+/cad/                         @HO0633 @OUZHENREN
+/sim/                         @triste3041 @OUZHENREN
+/demos/demo3_inhand_prism/    @triste3041 @OUZHENREN
 
 # 文档与流水线
-/docs/                  @OUZHENREN
-/.github/               @OUZHENREN
+/docs/                        @OUZHENREN
+/.github/                     @OUZHENREN

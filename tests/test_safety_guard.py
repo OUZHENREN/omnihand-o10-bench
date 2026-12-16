@@ -366,3 +366,62 @@ def test_temperature_guard_stops_stream(make_hand):
     target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
     with pytest.raises(SafetyError, match="过热"):
         guard.move_to(target, speed_scale=1.0, feedback_every_n=1)
+
+
+def test_squeeze_extrapolates_along_closing_direction_and_keeps_idle_fingers(make_hand):
+    """负向闭合关节（thumb_abad）向更负方向外推，不动的张开手指保持原位。"""
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=600, hold_current_ma=350)
+    fake.currents = [20] * 10
+    target = [0.30, -0.95, 0.68, -0.08, 0.79, 0.02, 0.02, 0.02, 0.02, 0.02]
+    guard.squeeze_to_current(target, current_ma=350, speed_scale=1.0, squeeze_extra_rad=0.10)
+    final_cmd = fake.commands[-1]
+    assert final_cmd[1] == pytest.approx(-1.05, abs=1e-4)  # R_thumb_abad 向负向更深挤压
+    assert final_cmd[4] == pytest.approx(0.89, abs=1e-4)   # R_index_pip 向正向更深挤压
+    assert final_cmd[5] == pytest.approx(0.02, abs=1e-4)   # 中指保持张开，不被外推压弯
+
+
+def test_squeeze_force_convergence_tightens_when_low_and_loosens_when_high(make_hand):
+    """力收敛方向：电流偏低时沿闭合方向加紧，电流偏高时沿反方向松开。"""
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=600, hold_current_ma=200)
+    calls = {"n": 0}
+
+    def _profile(_hand):
+        calls["n"] += 1
+        # 挤压阶段前 3 次到限触发停止，随后回退后电流偏低（50 < 0.6*200=120）触发加紧
+        return [250] * 10 if calls["n"] <= 3 else [50] * 10
+
+    fake.currents = _profile
+    target = [0.0, -0.8, 0.0, 0.0, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0]
+    info = guard.squeeze_to_current(
+        target, current_ma=200, speed_scale=1.0, back_off_rad=0.02, feedback_every_n=1
+    )
+    stop_angles = info["angles_at_stop"]
+    # 加紧 4 步（4*0.012=0.048）大于回退 0.02，故最终比停止位更靠向闭合目标
+    assert info["angles"][1] < stop_angles[1]  # thumb_abad 更负（加紧）
+    assert info["angles"][4] > stop_angles[4]  # index_pip 更正（加紧）
+
+
+def test_squeeze_requires_init_and_checks_temperature(make_hand):
+    uninit, _ = make_hand(init=False)
+    with pytest.raises(SafetyError, match="init"):
+        uninit.squeeze_to_current([0.0] * 10)
+
+    guard, fake = make_hand(angles=[0.0] * 10, max_temperature_c=60)
+    fake.temperatures = [30] * 9 + [75]
+    with pytest.raises(SafetyError, match="过热"):
+        guard.squeeze_to_current(
+            [0.0, 0.0, 0.4, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0],
+            current_ma=300,
+            feedback_every_n=1,
+        )
+
+
+def test_stream_backoff_preserves_contact_diagnostics(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, trajectory_mode="stream")
+    fake.currents = [450] * 10
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    guard.move_to(target, speed_scale=1.0, stop_on_current_ma=200, back_off_rad=0.05, feedback_every_n=2)
+    assert guard.last_move_info["stopped_early"] is True
+    assert guard.last_move_info["backed_off_rad"] == pytest.approx(0.05)
+    assert guard.last_move_info["currents"] == [450] * 10
+    assert "angle_error" in guard.last_move_info

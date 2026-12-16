@@ -10,11 +10,14 @@ cd "${REPO}"
 DO_MOVE=0
 [ "${1:-}" = "--move" ] && DO_MOVE=1
 
+PY="${REPO}/.venv/bin/python"
 if [ "$(id -u)" -ne 0 ]; then
-    exec sudo -E bash "$0" "$@"
+    REAL_PY="$(readlink -f "${PY}" 2>/dev/null || true)"
+    if [ -z "${REAL_PY}" ] || ! getcap "${REAL_PY}" 2>/dev/null | grep -q "cap_net_raw"; then
+        exec sudo -E bash "$0" "$@"
+    fi
 fi
 
-PY="${REPO}/.venv/bin/python"
 fail=0
 
 echo "=== 1. 接口检查 ==="
@@ -26,7 +29,14 @@ ip -details link show can0 | grep -E "state|bitrate|fd" | head -5
 echo
 
 echo "=== 2. 驱动检查 ==="
-lsmod | grep -q peak_usb && echo "✅ peak_usb 已加载" || { echo "❌ peak_usb 未加载"; fail=1; }
+if lsmod | grep -qE "peak_usb|gs_usb"; then
+    echo "✅ CAN 驱动已加载（$(lsmod | grep -oE 'peak_usb|gs_usb' | head -1)）"
+elif [ -d /sys/class/net/can0 ]; then
+    echo "✅ can0 驱动已就绪"
+else
+    echo "❌ 未检测到 peak_usb / gs_usb 驱动"
+    fail=1
+fi
 echo
 
 echo "=== 3. 只读自检（机型/关节/触觉） ==="

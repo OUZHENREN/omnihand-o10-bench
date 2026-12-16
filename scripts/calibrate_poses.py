@@ -27,43 +27,57 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core_sdk import SafeOmniHand  # noqa: E402
-from core_sdk.limits import joints_for  # noqa: E402
+from core_sdk.limits import clamp_to_limits, joints_for  # noqa: E402
 from demos.demo1_grasp.poses import POSE_OVERRIDE_PATH, available_poses  # noqa: E402
-
-JOINT_ORDER = [j.name for j in joints_for("RIGHT")]
 
 
 def parse_args() -> argparse.Namespace:
     out = argparse.ArgumentParser(description="姿态库标定（录制/查看/回放）")
+    out.add_argument("--config", default="config/o10_config.yaml", help="配置文件路径")
     out.add_argument("--capture", metavar="NAME", help="把当前姿态录成这个名称")
     out.add_argument("--show", action="store_true", help="打印当前关节角")
     out.add_argument("--list", action="store_true", help="列出内置与已标定姿态")
     out.add_argument("--goto", metavar="NAME", help="移动到指定姿态（真机会动）")
-    out.add_argument("--connection", choices=["socketcan", "usb", "rs485"], default=None)
+    out.add_argument("--connection", choices=["socketcan", "zlgcan", "usb"], default=None)
     out.add_argument("--speed-scale", type=float, default=0.3)
     out.add_argument("--yes", action="store_true", help="跳过动作确认")
     return out.parse_args()
 
 
-def print_pose(angles: list[float]) -> None:
-    for name, value in zip(JOINT_ORDER, angles, strict=True):
+def print_pose(angles: list[float], side: str = "RIGHT") -> None:
+    joint_order = [j.name for j in joints_for(side)]
+    for name, value in zip(joint_order, angles, strict=True):
         print(f"  {name:<24} {value:+.4f} rad  ({value * 57.2958:+7.2f}°)")
 
 
-def write_override(name: str, angles: list[float]) -> Path:
+def sanitize_captured_angles(angles: list[float], side: str = "RIGHT") -> tuple[list[float], list[str]]:
+    """裁剪编码器微小边界噪声到合法限位内，防止写入 poses.yaml 后导致 get_pose 越界报错。"""
+    clamped, violations = clamp_to_limits(angles, joints_for(side))
+    notes = [str(v) for v in violations]
+    return clamped, notes
+
+
+def write_override(
+    name: str,
+    angles: list[float],
+    *,
+    side: str = "RIGHT",
+    path: Path = POSE_OVERRIDE_PATH,
+) -> Path:
+    clamped, _ = sanitize_captured_angles(angles, side=side)
     data: dict[str, object] = {"updated": datetime.now().isoformat(timespec="seconds"), "poses": {}}
-    if POSE_OVERRIDE_PATH.exists():
-        loaded = yaml.safe_load(POSE_OVERRIDE_PATH.read_text(encoding="utf-8")) or {}
+    if path.exists():
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if isinstance(loaded, dict):
             data.update({k: v for k, v in loaded.items() if k != "poses"})
             data["poses"] = dict(loaded.get("poses") or {})
-    data["poses"][name] = [round(float(v), 5) for v in angles]
+    data["poses"][name] = [round(float(v), 5) for v in clamped]
     data["updated"] = datetime.now().isoformat(timespec="seconds")
-    POSE_OVERRIDE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    POSE_OVERRIDE_PATH.write_text(
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
         yaml.safe_dump(data, allow_unicode=True, sort_keys=True), encoding="utf-8"
     )
-    return POSE_OVERRIDE_PATH
+    return path
 
 
 def main() -> int:
@@ -80,7 +94,7 @@ def main() -> int:
             print(f"{name:<16} {origin:<6} {[round(v, 3) for v in values]}")
         return 0
 
-    hand = SafeOmniHand.from_yaml(connection=args.connection)
+    hand = SafeOmniHand.from_yaml(args.config, connection=args.connection)
     if not hand.init():
         print("❌ 初始化失败：检查 can0/连接", file=sys.stderr)
         return 1
@@ -89,25 +103,32 @@ def main() -> int:
 
     if args.show or (not args.capture and not args.goto):
         print("当前姿态：")
-        print_pose(angles)
+        print_pose(angles, side=hand.side)
         return 0
 
     if args.goto:
         from demos.demo1_grasp.poses import get_pose
 
-        target = get_pose(args.goto)
+        target = get_pose(args.goto, side=hand.side)
         if not args.yes:
             print(f"即将移动到姿态 {args.goto}，速度 {args.speed_scale}。确认手部无人、无障碍后重跑并加 --yes")
             return 2
+        pre = hand.preflight()
+        print(f"[preflight] 温度峰值 {pre['peak_temperature_c']}℃  电流 {pre['currents']}")
         hand.move_to(target, speed_scale=args.speed_scale)
         print(f"已移动到 {args.goto}")
-        print_pose(hand.get_active_angles())
+        print_pose(hand.get_active_angles(), side=hand.side)
         return 0
 
     if args.capture:
-        path = write_override(args.capture, angles)
+        clamped, notes = sanitize_captured_angles(angles, side=hand.side)
+        if notes:
+            print("⚠️ 读回角度存在边界微小越界，已裁剪到官方限位内：")
+            for note in notes:
+                print(f"   - {note}")
+        path = write_override(args.capture, clamped, side=hand.side)
         print(f"✅ 已录入手姿态 {args.capture} → {path}")
-        print_pose(angles)
+        print_pose(clamped, side=hand.side)
         print("提示：demo 里 get_pose() 会自动优先使用这个标定值。")
         return 0
 

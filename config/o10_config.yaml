@@ -1,7 +1,7 @@
 # OmniHand 2025 (O10) 桌面工位配置
 # 已购机型：右手，标准（非触觉）版
-# 上机后请先运行 scripts/check_hardware.py 核对左右手与触觉配置，
-# 它会打印设备自报的触觉传感器数量（非触觉版应为 0）。
+# 上机后请先运行 scripts/check_hardware.py 核对左右手与触觉配置；
+# 注意：标准版固件同样返回协议固定 7 路，判断有无触觉必须看按压后的原始数据是否变化。
 
 hand_type: RIGHT          # LEFT / RIGHT（本仓库实物为 RIGHT）
 hand_device_id: 1         # 工厂默认设备 ID 为 1

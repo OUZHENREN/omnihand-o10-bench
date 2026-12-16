@@ -9,30 +9,38 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-echo "[1/3] 给 venv Python 加 CAP_NET_RAW（可直接开 CAN socket）"
-PY="$(find "${REPO_ROOT}/.venv/bin" -maxdepth 1 -name 'python3.*' -type f | head -1)"
+echo "[1/4] 给 venv Python 对应的解释器加 CAP_NET_RAW（可直接开 CAN socket）"
+PY=""
+for cand in "${REPO_ROOT}/.venv/bin/python3" "${REPO_ROOT}/.venv/bin/python"; do
+    if [ -e "${cand}" ]; then
+        PY="${cand}"
+        break
+    fi
+done
 if [ -n "${PY}" ]; then
-    setcap cap_net_raw+ep "${PY}" && echo "   ✅ ${PY}"
-    # venv 的 python 是指向系统解释器的软链时，也要给真实文件加
     REAL="$(readlink -f "${PY}")"
-    [ "${REAL}" != "${PY}" ] && setcap cap_net_raw+ep "${REAL}" && echo "   ✅ ${REAL}"
+    if [ -f "${REAL}" ]; then
+        setcap cap_net_raw+ep "${REAL}" && echo "   ✅ ${REAL} (via ${PY})"
+    else
+        echo "   ⚠️ 解析不到真实解释器：${PY} -> ${REAL}"
+    fi
 else
-    echo "   ⚠️ 没找到 .venv/bin/python3.*，先跑 setup_workstation.sh"
+    echo "   ⚠️ 没找到 .venv/bin/python3，先跑 ./scripts/setup_workstation.sh"
 fi
 
-echo "[2/3] 给 can-utils 加 CAP_NET_RAW"
+echo "[2/4] 给 can-utils 加 CAP_NET_RAW"
 for bin in /usr/bin/candump /usr/bin/cansend /usr/bin/cangw /usr/bin/canplayer; do
     [ -x "${bin}" ] && setcap cap_net_raw+ep "${bin}" && echo "   ✅ ${bin}"
 done
 
-echo "[3/3] udev：让 /dev/ttyACM* 归 dialout 组"
+echo "[3/4] udev：让 /dev/ttyACM* 归 dialout 组"
 cat > /etc/udev/rules.d/99-omnihand.rules <<'EOF'
 SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", MODE="0660", GROUP="dialout"
 EOF
 udevadm control --reload-rules >/dev/null 2>&1 || true
 echo "   ✅ /etc/udev/rules.d/99-omnihand.rules"
 
-echo "[4/3] 可选：开机自动把 can0 配成 1M/5M"
+echo "[4/4] 可选：开机自动把 can0 配成 1M/5M"
 if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
     cat > /usr/local/sbin/omnihand-can-up.sh <<'EOF'
 #!/usr/bin/env bash

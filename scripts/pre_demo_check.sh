@@ -4,9 +4,14 @@
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO}"
-if [ "$(id -u)" -ne 0 ]; then exec sudo -E bash "$0" "$@"; fi
-
 PY="${REPO}/.venv/bin/python"
+if [ "$(id -u)" -ne 0 ]; then
+    REAL_PY="$(readlink -f "${PY}" 2>/dev/null || true)"
+    if [ -z "${REAL_PY}" ] || ! getcap "${REAL_PY}" 2>/dev/null | grep -q "cap_net_raw"; then
+        exec sudo -E bash "$0" "$@"
+    fi
+fi
+
 FAIL=0
 ok()   { printf "  \033[32m✅ %s\033[0m\n" "$1"; }
 bad()  { printf "  \033[31m❌ %s\033[0m\n" "$1"; FAIL=1; }
@@ -29,7 +34,14 @@ txerr=$(cat /sys/class/net/can0/statistics/tx_errors 2>/dev/null || echo 0)
 [ "${rxerr}" = "0" ] && [ "${txerr}" = "0" ] && ok "收发错误计数为 0" || warn "错误计数 rx=${rxerr} tx=${txerr}"
 
 echo "[3] 驱动"
-lsmod | grep -q peak_usb && ok "peak_usb 已加载" || bad "peak_usb 未加载"
+if lsmod | grep -qE "peak_usb|gs_usb"; then
+    DRV="$(lsmod | grep -oE 'peak_usb|gs_usb' | head -1)"
+    ok "${DRV} 已加载"
+elif [ -d /sys/class/net/can0 ]; then
+    ok "can0 驱动已就绪"
+else
+    bad "未检测到 peak_usb / gs_usb 驱动"
+fi
 
 echo "[4] 只读自检（机型/关节/电压）"
 OUT="$("${PY}" scripts/check_hardware.py 2>&1 | grep -vE '^\[20')"

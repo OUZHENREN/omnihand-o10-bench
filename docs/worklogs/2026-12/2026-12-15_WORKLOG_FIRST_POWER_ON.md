@@ -22,7 +22,7 @@ OmniHand 2025 右手**首次通电成功**，SDK 初始化通过，只读自检�
 
 ```text
 Product Model : OmniHand 2025
-Serial Number : AHB6RUJIKX2512200268
+Serial Number : <已脱敏，见线下台账>
 Hardware Ver  : 3.0.0.0
 Software Ver  : 1.2.7.0
 Supply Voltage: 24000 mV

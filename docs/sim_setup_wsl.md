@@ -36,9 +36,9 @@ EOF
 
 1. Windows 侧更新 **NVIDIA 驱动**（WSL 用 Windows 驱动，不要在 WSL 里装 Linux 驱动）；
 2. WSL 里 `nvidia-smi` 能看到显卡；
-3. 装 CUDA 版 torch：
+3. 装 CUDA 12.8 版 torch（同时支持 RTX 3060 与 RTX 5060 Blackwell `sm_120`，不要装 `cu124`）：
    ```bash
-   .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cu124
+   .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cu128
    ```
 4. 验证：`.venv/bin/python -c "import torch; print(torch.cuda.is_available())"` → `True`。
 

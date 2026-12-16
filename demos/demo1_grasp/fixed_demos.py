@@ -35,7 +35,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="固定演示动作：快速开合 / 食指拇指捏合")
     parser.add_argument("--demo", choices=sorted(DEMOS), default="quick")
     parser.add_argument("--config", default="config/o10_config.yaml")
-    parser.add_argument("--connection", choices=["socketcan", "usb", "rs485"], default=None)
+    parser.add_argument("--connection", choices=["socketcan", "zlgcan", "usb"], default=None)
     parser.add_argument("--speed", type=float, default=1.0, help="速度放缩（quick 建议 1.0，pinch 建议 0.4）")
     parser.add_argument("--cycles", type=int, default=3, help="循环次数")
     parser.add_argument("--hold", type=float, default=0.4, help="到位后停留秒数")

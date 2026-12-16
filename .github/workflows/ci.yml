@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "dev/*", dev/integration]
+    branches: [main, "dev/*"]
   pull_request:
 
 jobs:
@@ -37,14 +37,14 @@ jobs:
       - name: Script exec bits
         run: |
           bad=0
-          for f in scripts/*.sh scripts/*.py sim/*.py demos/demo1_grasp/*.py; do
+          for f in scripts/*.sh scripts/*.py sim/*.py demos/demo1_grasp/*.py demos/demo2_vision_grasp/*.py print/*.py; do
             head -1 "$f" | grep -q '^#!' || continue
             if [ ! -x "$f" ]; then echo "❌ 缺执行位：$f"; bad=1; fi
           done
           exit $bad
 
       - name: Python byte-compile
-        run: python -m compileall -q core_sdk demos sim scripts
+        run: python -m compileall -q core_sdk demos sim scripts print
 
       - name: Markdown relative links
         run: python3 scripts/check_md_links.py

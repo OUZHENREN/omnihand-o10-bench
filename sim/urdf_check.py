@@ -1,9 +1,9 @@
 """校验官方 URDF 的关节表是否与真机 API 限位表一致。
 
-先跑 ``./scripts/setup_env.sh`` 拉到 ``third_party/agilink_omnihand_description``，然后::
+官方 URDF 快照已随仓库放在 ``assets/omnihand_description/urdf/``，直接运行::
 
     python3 sim/urdf_check.py
-    python3 sim/urdf_check.py --urdf third_party/agilink_omnihand_description/urdf/omnihand_right.urdf
+    python3 sim/urdf_check.py --urdf assets/omnihand_description/urdf/omnihand_right.urdf
 
 真机与仿真的限位只要有一处不一致，MuJoCo 里验证过的姿态上真机就可能撞限位，
 所以这项检查应当在上真机前跑一遍，并把结果记进验收记录。

@@ -31,8 +31,8 @@ echo "[3/5] PyTorch（按是否有 GPU 选择版本）..."
 if ./.venv/bin/python -c "import torch" >/dev/null 2>&1; then
     echo "   已安装，跳过"
 elif command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
-    echo "   检测到 NVIDIA GPU → 安装 CUDA 版 torch"
-    ./.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cu124
+    echo "   检测到 NVIDIA GPU → 安装 CUDA 12.8 版 torch（兼容 RTX 30/40/50 系）"
+    ./.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cu128
 else
     echo "   未检测到 GPU → 安装 CPU 版 torch"
     ./.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu

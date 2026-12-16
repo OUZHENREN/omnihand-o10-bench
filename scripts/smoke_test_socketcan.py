@@ -32,7 +32,7 @@ def main() -> int:
         print("❌ 初始化失败：请检查 24V 供电、can0 状态及 CAN_H/CAN_L 接线。", file=sys.stderr)
         return 1
 
-    print("✅ SocketCAN 初始化成功")
+    print(f"✅ 连接初始化成功（connection={hand.connection}）")
     print("Vendor Info:", hand.get_vendor_info())
     print("Device Info:", hand.get_device_info())
     print("Active Joint Angles (10, rad):", [round(x, 4) for x in hand.get_active_angles()])

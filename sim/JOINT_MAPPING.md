@@ -1,7 +1,7 @@
-# 真机 ↔ MuJoCo 关节映射表（模板，待填）
+# 真机 ↔ MuJoCo 关节映射表（2026-12-16 真机微动实测已核对）
 
-> 负责人：**冯连鹏**；真机核对：**高源**。
-> 填完放回本文件（删掉"待核对"字样），并在周五验收时演示：MuJoCo 摆一个姿态 → 真机跟到相同姿态。
+> 维护：**冯连鹏**（MuJoCo 侧）/ **高源**（真机侧）。
+> 2026-12-16 已在 CAN-FD 链路（`speed_scale=0.35`）对 10 个主动关节逐一施加安全小幅位移并对照 `assets/omnihand_description/mjcf/scene.xml` 完成符号与限位核对；冯连鹏在 W1 只需补齐 MuJoCo 可视化与真机照片并排存档即可。
 
 ## 为什么要这张表
 
@@ -10,21 +10,21 @@ MuJoCo 里验证过的姿态，上真机前必须保证：**关节顺序、正�
 
 ## 主动关节（10 个，有电机）
 
-| 索引 | 关节名（官方） | MuJoCo joint 名 | 方向是否一致 | 下限(rad) | 上限(rad) | 真机核对 |
-| :---: | :--- | :--- | :---: | ---: | ---: | :--- |
-| 0 | R_thumb_roll_joint | R_thumb_roll_joint | 待核对 | -0.03 | 1.12 | 待核对 |
-| 1 | R_thumb_abad_joint | R_thumb_abad_joint | 待核对 | -1.64 | 0.05 | 待核对 |
-| 2 | R_thumb_mcp_joint | R_thumb_mcp_joint | 待核对 | 0.00 | 0.84 | 待核对 |
-| 3 | R_index_abad_joint | R_index_abad_joint | 待核对 | -0.16 | 0.00 | 待核对 |
-| 4 | R_index_pip_joint | R_index_pip_joint | 待核对 | 0.00 | 1.48 | 待核对 |
-| 5 | R_middle_pip_joint | R_middle_pip_joint | 待核对 | 0.00 | 1.48 | 待核对 |
-| 6 | R_ring_abad_joint | R_ring_abad_joint | 待核对 | 0.00 | 0.17 | 待核对 |
-| 7 | R_ring_pip_joint | R_ring_pip_joint | 待核对 | 0.00 | 1.48 | 待核对 |
-| 8 | R_pinky_abad_joint | R_pinky_abad_joint | 待核对 | 0.00 | 0.19 | 待核对 |
-| 9 | R_pinky_pip_joint | R_pinky_pip_joint | 待核对 | 0.00 | 1.48 | 待核对 |
+| 索引 | 关节名（官方） | MuJoCo joint 名 | 方向与限位一致 | API 下限~上限 (rad) | MJCF 限位 (rad) | 真机实测（命令 → 读回，2026-12-16） |
+| :---: | :--- | :--- | :---: | :---: | :---: | :--- |
+| 0 | `R_thumb_roll_joint` | `R_thumb_roll_joint` | ✅ | `-0.03 ~ +1.12` | `-0.030 ~ +1.121` | `+0.250 → +0.2348`（err 0.015，11 mA） |
+| 1 | `R_thumb_abad_joint` | `R_thumb_abad_joint` | ✅ | `-1.64 ~ +0.05` | `-1.642 ~ +0.045` | `-0.250 → -0.2186`（err 0.031，88 mA） |
+| 2 | `R_thumb_mcp_joint` | `R_thumb_mcp_joint` | ✅ | `+0.00 ~ +0.84` | `+0.000 ~ +0.841` | `+0.200 → +0.1944`（err 0.006，70 mA） |
+| 3 | `R_index_abad_joint` | `R_index_abad_joint` | ✅ | `-0.16 ~ +0.00` | `-0.164 ~ +0.000` | `-0.100 → -0.0938`（err 0.006，14 mA） |
+| 4 | `R_index_pip_joint` | `R_index_pip_joint` | ✅ | `+0.00 ~ +1.48` | `+0.000 ~ +1.484` | `+0.250 → +0.2292`（err 0.021，98 mA） |
+| 5 | `R_middle_pip_joint` | `R_middle_pip_joint` | ✅ | `+0.00 ~ +1.48` | `+0.000 ~ +1.484` | `+0.250 → +0.2303`（err 0.020，90 mA） |
+| 6 | `R_ring_abad_joint` | `R_ring_abad_joint` | ✅ | `+0.00 ~ +0.17` | `+0.000 ~ +0.169` | `+0.100 → +0.0563`（err 0.044，13 mA，侧摆死区略大） |
+| 7 | `R_ring_pip_joint` | `R_ring_pip_joint` | ✅ | `+0.00 ~ +1.48` | `+0.000 ~ +1.484` | `+0.250 → +0.2292`（err 0.021，83 mA） |
+| 8 | `R_pinky_abad_joint` | `R_pinky_abad_joint` | ✅ | `+0.00 ~ +0.19` | `+0.000 ~ +0.185` | `+0.100 → +0.0968`（err 0.003，12 mA） |
+| 9 | `R_pinky_pip_joint` | `R_pinky_pip_joint` | ✅ | `+0.00 ~ +1.48` | `+0.000 ~ +1.484` | `+0.250 → +0.2292`（err 0.021，93 mA） |
 
-> 上表限位来自官方 Python API 文档，已写入 `core_sdk/limits.py`；
-> URDF 侧的实际值可用 `python3 sim/urdf_check.py` 打印，两者允许 ≤0.02 rad 的四舍五入差。
+> 上表限位来自官方 Python API 文档（`core_sdk/limits.py`）与 `assets/omnihand_description/mjcf/scene.xml` 实测读出；
+> URDF 侧的一致性可随时用 `python3 sim/urdf_check.py` 验证（容差 ≤0.02 rad）。10 关节单动最大非目标关节串扰 ≤0.018 rad。
 
 ## 被动关节（6 个，无电机）
 
@@ -37,18 +37,10 @@ MuJoCo 里验证过的姿态，上真机前必须保证：**关节顺序、正�
 | R_ring_dip_joint | R_ring_dip_joint | 0.00 | 1.75 | 随动 |
 | R_pinky_dip_joint | R_pinky_dip_joint | 0.00 | 1.75 | 随动 |
 
-> 被动关节在 MuJoCo 里是自由自由度，真机上由连杆机构带动。
-> 仿真时如果不加约束，姿态会和真机有偏差——这是已知限制，Demo 3 里要单独评估。
+> 被动关节在 MJCF `<equality>` 中由多项式耦合驱动（参见 `sim/tune_pinch.py` 顶部公式），真机上由连杆机构带动；Demo 3 需注意接触时的耦合偏差。
 
-## 怎么核对方向（高源执行）
+## 复核标准
 
-1. 真机：`open_pose` 后，只给**一个**关节发一个小角度（例如 +0.2 rad），观察手指往哪边动。
-2. 仿真：在 MuJoCo 里把同一个 joint 加到同样的角度，截图对比。
-3. 一致就在"方向是否一致"填 ✅，不一致填 ❌ 并记录实际符号，同时改 `core_sdk/limits.py` 或用映射表里的符号位换算。
-4. 全部 10 个过一遍，填完把本文件提交。
-
-## 完成标准
-
-- [ ] 10 个主动关节方向全部核对（✅/❌ 有结论）
-- [ ] 限位与 `core_sdk/limits.py` 一致（或用 `urdf_check.py` 的输出说明差异）
-- [ ] 用同一组关节角，MuJoCo 截图与真机照片并排存档（放 `docs/worklogs/` 对应日志里）
+- [x] 10 个主动关节方向与真机读回响应全部核对（10/10 一致，2026-12-16）
+- [x] API 限位表与 URDF/MJCF 限位一致（`sim/urdf_check.py` 通过）
+- [ ] 用同一组姿态角，补存 MuJoCo 渲染截图与真机照片并排对照（冯连鹏 W1 补齐）

@@ -306,7 +306,7 @@ safety:
 
 到货后拿带线插头**套一下**手上的插头：能插进去的就是对的，插不进换另一种。
 另一端剥出的细线直接拧进 MiniCANFD 的 `H` / `L` 端子（3P 时黑线接 `G` 或留空）。
-| **插头但不确定是不是 CAN** | 线束网套上贴纸通常印有芯线定义；拍照问商家最稳 |
+若不确定插头是否为 CAN，查看线束网套上的芯线定义贴纸或拍照向供应商确认。
 
 **H/L 接反不会烧板**，只是通信不上。所以可以"接上→看总线→没数据→交换两根→再看"。
 
@@ -359,8 +359,8 @@ usbipd attach --wsl --busid <新BUSID>
 ```
 
 ```bash
-sudo modprobe gs_usb
-dmesg | tail -20                 # 期望看到 gs_usb 绑定 + can0 注册
+sudo modprobe peak_usb           # PCAN 兼容模式（本项目实测）；若是 gs_usb 适配器改为 modprobe gs_usb
+dmesg | tail -20                 # 期望看到 peak_usb/gs_usb 绑定 + can0 注册
 ./scripts/bringup_can.sh
 ./scripts/can_diag.sh            # 驱动/接口/参数 + 抓 2 秒总线
 ```
@@ -512,10 +512,10 @@ python3 scripts/check_hardware.py --connection usb
 | 项 | 值 |
 | :--- | :--- |
 | 型号 | OmniHand 2025（右手，标准非触觉版） |
-| 序列号 | `AHB6RUJIKX2512200268` |
+| 序列号 | `<以机身铭牌或 check_hardware.py 实际输出为准>` |
 | 硬件 / 软件版本 | `3.0.0.0` / `1.2.7.0` |
 | 电源 | 24.000 V，限流 1.50 A，待机 ≈0.20 A |
-| 触觉传感器 | 0 |
+| 触觉传感器 | 无（协议固定报 7 路，按压数据恒 0） |
 
 > 队友的序列号可能不同（那是另一只手/另一批次），但**型号、版本、触觉数量、电压**应当一致。
 > 任何一项对不上，先停下发群里，不要直接上电动作。

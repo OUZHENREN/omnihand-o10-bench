@@ -14,9 +14,10 @@
 git clone https://github.com/OUZHENREN/omnihand-o10-bench.git
 cd omnihand-o10-bench
 ./scripts/bootstrap.sh --role all
+source .venv/bin/activate
 ```
 
-判定：最后出现 `✅ 基础环境就绪`；`./scripts/self_check.sh` 全绿（CAN 项黄色可接受）。
+判定：`./scripts/self_check.sh` 末尾打印 `结果：通过`（未接硬件时 CAN 项黄色可接受）。
 
 ## 2. 一次性授权（只需一次，后面不再要密码）
 
@@ -29,10 +30,10 @@ sudo ./scripts/setup_permissions.sh
 ## 3. 接真机（只做真机的人需要）
 
 ```powershell
-# Windows 管理员 PowerShell，只做一次
+# Windows 管理员 PowerShell，只做一次（找到 CAN-FD 适配器如 XCAN-USB FD 的 BUSID）
 usbipd list
-usbipd bind --busid <手的BUSID>
-usbipd attach --wsl --busid <手的BUSID>
+usbipd bind --busid <适配器BUSID>
+usbipd attach --wsl --busid <适配器BUSID>
 ```
 
 ```bash
@@ -44,6 +45,7 @@ usbipd attach --wsl --busid <手的BUSID>
 ## 4. 跑两个固定演示
 
 ```bash
+source .venv/bin/activate
 # ① 快速闭合/张开
 python3 demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 3 --speed 1.0
 # ② 食指+拇指捏合（其余三指不动）

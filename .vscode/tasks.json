@@ -42,7 +42,7 @@
     },
     {
       "label": "⑥ 跑单元测试",
-      "detail": "88 项纯逻辑测试，不需要硬件。改代码后必跑。",
+      "detail": "纯逻辑单元测试（不需要硬件），改代码后必跑。",
       "type": "shell",
       "command": "source .venv/bin/activate && python3 -m pytest",
       "problemMatcher": [
@@ -65,9 +65,9 @@
     },
     {
       "label": "⑨ 提交前全检",
-      "detail": "ruff + pytest + 文档链接，三项全过再 commit。",
+      "detail": "ruff + pytest + 文档链接 + 台账校验，四项全过再 commit。",
       "type": "shell",
-      "command": "source .venv/bin/activate && ruff check . && python3 -m pytest && python3 scripts/check_md_links.py && echo '✅ 全检通过'",
+      "command": "source .venv/bin/activate && ruff check . && python3 -m pytest && python3 scripts/check_md_links.py && python3 scripts/doc_index.py --check && echo '✅ 全检通过'",
       "problemMatcher": []
     },
     {
@@ -113,15 +113,15 @@
       "problemMatcher": []
     },
     {
-      "label": "⑯ 打开仓库文档入口",
-      "detail": "docs/README.md：导航、本周待办、个人待办。",
+      "label": "⑯ 打开项目总览",
+      "detail": "docs/index.md：阶段状态、分工、文档与脚本台账。",
       "type": "shell",
-      "command": "code docs/README.md",
+      "command": "code docs/index.md",
       "problemMatcher": []
     },
     {
       "label": "⑰ 同步到 Obsidian",
-      "detail": "把工作日志、规划文档、上电教程镜像到 H: 盘的 Obsidian 库（只同步同名文件，不删你自己的笔记）。",
+      "detail": "把工作日志、规划文档镜像到 OMNIHAND_OBSIDIAN_VAULT 环境变量指定的 Obsidian 目录。",
       "type": "shell",
       "command": "./scripts/sync_obsidian.sh",
       "problemMatcher": []
@@ -177,16 +177,9 @@
     },
     {
       "label": "㉕ 夹持电流标定",
-      "detail": "逐档电流夹持并记录峰值/滑脱，输出 results/grasp_calib_*.csv。",
+      "detail": "逐档电流限力挤压并记录峰值/滑脱，输出 demos/demo1_grasp/results/grasp_calib_*.csv。",
       "type": "shell",
       "command": ".venv/bin/python scripts/calibrate_grasp.py --object 海绵块 --interactive --yes",
-      "problemMatcher": []
-    },
-    {
-      "label": "㉗ 演示前预检（只读）",
-      "detail": "跑 smoke_real + preflight，不动手。",
-      "type": "shell",
-      "command": "./scripts/smoke_real.sh",
       "problemMatcher": []
     },
     {

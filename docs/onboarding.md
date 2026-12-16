@@ -252,9 +252,7 @@ Obsidian **不能直接打开 WSL 的 `\\wsl.localhost\...` 路径**（监视不
 所以分工是：
 
 - **仓库文档**（README、`docs/*.md`）：直接用 VS Code 打开，`Ctrl+Shift+V` 预览，不折腾。
-- **日志汇总**：在 WSL 里跑 `./scripts/sync_obsidian.sh`，再用 Obsidian 打开
-  `H:\我的云端硬盘\Obsidian_Vault\OY\Do be do be do\04-课题与项目\06_omnihand灵巧手开发`
-  （脚本只同步工作日志和 4 份规划）。
+- **日志汇总**：在 WSL 里配置 `OMNIHAND_OBSIDIAN_VAULT` 后跑 `./scripts/sync_obsidian.sh`，即可把工作日志和规划镜像到你自己的 Obsidian 目录（例如 `/mnt/h/你的库路径/omnihand`）。
 
 ### 方式三：GitHub 网页
 
@@ -266,25 +264,24 @@ Obsidian **不能直接打开 WSL 的 `\\wsl.localhost\...` 路径**（监视不
 
 ### 6.1 分支
 
-- `main`：受保护，不直接推，由负责人 PR 合并。
-- 你的分支：`dev/primary-a`（高源）、`dev/primary-b`（冯连鹏）。
+- `main`：受 GitHub 规则集与本地钩子保护，师弟不直接推，里程碑由负责人合并推送。
+- 你的分支：`dev/gaoyuan`（高源）、`dev/fenglianpeng`（冯连鹏）。
 
 ```bash
-git checkout -b dev/primary-a        # 第一次
-git checkout dev/primary-a           # 以后
+git switch dev/gaoyuan        # 切换到自己的开发分支
 ```
 
-### 6.2 每天收工前
+### 6.2 日常提交与推送
 
 ```bash
 git status                 # 看改了哪些文件
 git add -A
 git commit -m "feat(demo1): 完成海绵块抓取参数初版"
-git push                   # 推到自己的 dev/ 分支
+# 本地可随时多次 commit 存档；一块功能验证通过后再推远程：
+git push origin dev/gaoyuan
 ```
 
-**`main` 受规则集保护，不能直接 push**。推完分支后到仓库网页点 **Compare & pull request** → 写清楚做了什么 → **Create pull request** → 自己点 Merge（审批数为 0）。
-如果 push 报 `protected branch`，说明你不小心切到了 main：`git switch dev/你的名字` 再推。
+**`main` 受规则集保护，不能直接 push**。如果 push 报 `protected branch` 或被本地钩子拦截，说明切到了 `main`，切回 `dev/<你的名字>` 再推即可。详见 [GIT_WORKFLOW.md](GIT_WORKFLOW.md)。
 
 提交信息用 `feat/fix/docs/test/chore` 开头，一句话说清做了什么。
 
@@ -336,7 +333,7 @@ ip -details link show can0     # 应看到 UP 和 can-fd 参数
 python3 scripts/check_hardware.py
 ```
 
-它会打印：厂商信息、设备信息、10 个关节角、**触觉传感器数量**（我们这只右手是标准版，应为 0）。
+它会打印：厂商信息、设备信息、10 个关节角、**触觉传感器原始数据**（标准版固件同样固定报 7 路，但按压后数据恒为 0）。
 如果初始化失败，先查：电源是否 24 V、`can0` 是否 UP、CAN_H/L 是否接反。
 
 ### 7.5 第一次让它动

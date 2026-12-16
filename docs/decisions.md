@@ -31,11 +31,11 @@
 - 依据：实测 46Hz、抖动 1–2ms。
 - 复核：上 ROS2 或需要高频力控时。
 
-## D6 分支模型：main 只收 PR + 个人主干 + integration
-- 结论：`main`（只 lead squash 合）/ `dev/<人>` / `dev/integration` / `feat/<人>/<事>`。
-- 依据：三人同仓库，靠分支隔离 + CODEOWNERS 防打架。
-- 影响：本地 pre-push 钩子拦直推 main。
-- 复核：仓库转组织账户后。
+## D6 分支与权限模型：个人 dev/* 自由提交 + main 服务端硬保护
+- 结论：仅保留 `main`、`dev/lead`、`dev/gaoyuan`、`dev/fenglianpeng` 四条分支（取消 `dev/integration` 与 `feat/*`）；本地随便 commit，块功能做完再推自己的 `dev/*`。
+- 保护：GitHub 远端 `protect-main` 规则集对 `main` 强制生效——仅仓库 Admin（负责人）拥有 bypass 权限可在里程碑直接合并推送；两位师弟（`write` 权限）服务端禁推 `main`，若提 PR 也必须通过 CI 与负责人审批；同时 `bootstrap.sh` 自动安装本地 `pre-push` 钩子双保险。
+- 依据：避免高频小改动反复开 PR 的心智负担，同时杜绝师弟误推 `main`。
+- 复核：仓库转 Private 时需确认已开通 GitHub Pro/Student Pack 以保持服务端规则集生效。
 
 ## D7 温度保护：绝对 70℃ + 相对升温 15℃
 - 结论：`max_temperature_c=70`、`max_temperature_rise_c=15`。

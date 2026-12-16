@@ -119,12 +119,27 @@ def main() -> int:
             )
         )
 
-    if args.save_frame:
+    if args.save_frame and frame is not None:
         import cv2
 
+        annotated = frame.copy()
+        for det in detections:
+            cx, cy = int(round(det.center_x)), int(round(det.center_y))
+            half = max(10, int(round(det.size / 2)))
+            cv2.rectangle(annotated, (cx - half, cy - half), (cx + half, cy + half), (0, 255, 0), 2)
+            cv2.circle(annotated, (cx, cy), 4, (0, 0, 255), -1)
+            cv2.putText(
+                annotated,
+                f"id={det.tag_id}",
+                (cx - half, max(20, cy - half - 8)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 0),
+                2,
+            )
         FRAME_DIR.mkdir(parents=True, exist_ok=True)
         path = FRAME_DIR / f"detect_{int(time.time())}.png"
-        cv2.imwrite(str(path), frame)
+        cv2.imwrite(str(path), annotated)
         print(f"[save] {path}")
 
     return 0

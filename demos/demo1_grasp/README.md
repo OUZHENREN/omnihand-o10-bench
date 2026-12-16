@@ -6,11 +6,12 @@
 
 | 文件 | 作用 |
 | :--- | :--- |
-| `poses.py` | 抓握姿态库（open / pre_grasp / pinch / power），导入时按官方限位校验 |
-| `grasp_demo.py` | 最小闭环：张开 → 预抓握 → 闭合 → 保持 → 张开，可写 CSV |
-| `sweep_grasp.py` | **参数扫描**：在预抓握与目标姿态之间按深度逐档闭合，逐次记录成功率 |
+| `poses.py` | 抓握姿态库（`open` / `pre_grasp` / `pinch` / `power` / `fist` / `index_thumb_pinch`），支持 `config/poses.yaml` 标定覆盖并按官方限位校验 |
+| `fixed_demos.py` | 两个固定演示动作：`quick`（握拳 ↔ 张开）、`pinch`（食指+拇指捏合，其余三指保持张开） |
+| `grasp_demo.py` | 最小闭环：张开 → 预抓握 → 限力挤压/接触闭合 → 保持 → 张开，可写 CSV |
+| `sweep_grasp.py` | **参数扫描**：在预抓握与目标姿态之间按深度逐档闭合，张开后再人工记录结果 |
 | `analyze_results.py` | 汇总 CSV → 成功率表 + 柱状图 |
-| `results/` | 抓取记录（CSV）与失败案例 |
+| `results/` | 抓取记录与电流标定 CSV |
 
 ## 用法
 
@@ -18,18 +19,19 @@
 # 1. 先 dry-run，看清姿态序列（不连手）
 python3 demos/demo1_grasp/grasp_demo.py --object 海绵块
 
-# 2. 真机执行（确认限流 1.50 A、手固定、周围无人）
-python3 demos/demo1_grasp/grasp_demo.py --object 海绵块 --yes --hold 1.5 --record --operator 高源
+# 2. 真机执行：软物体推荐 --squeeze-current（位置流送 + 电流到限回退 + 力收敛）
+python3 demos/demo1_grasp/grasp_demo.py --object 海绵块 --yes --squeeze-current 350 --hold 1.5 --record --operator 高源
 
-# 3. 指定姿态（跳过推荐）
-python3 demos/demo1_grasp/grasp_demo.py --pose pinch --yes
+# 3. 两个固定演示
+python3 demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 3 --speed 1.0
+python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 2 --speed 0.5
 
 # 4. 深度扫描（找"刚好不塌/不滑"的那一档）
 python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 1.0
 python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 --object 海绵块 --yes --record
 ```
 
-## 姿态库（起始值，需真机微调）
+## 姿态库
 
 | 姿态 | 用途 | 说明 |
 | :--- | :--- | :--- |
@@ -37,9 +39,10 @@ python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 --object 
 | `pre_grasp` | 靠近物体前 | 手指微屈、拇指对掌 |
 | `pinch` | 纸杯、积木 | 拇指+食指为主 |
 | `power` | 海绵、水瓶 | 五指包握 |
+| `fist` | 快速演示 `quick` | 五指全屈 |
+| `index_thumb_pinch` | 精细捏合 `pinch` | 食指+拇指捏合（由 `sim/tune_pinch.py` 搜出），其余三指保持张开 |
 
-> 这些数值按官方限位保守设计，**没有在真机上逐项调过**。第一次上机用
-> `--speed-scale 0.5`、`--hold 0.5` 试跑，没有顶手/异响再加速。
+> 可通过 `scripts/calibrate_poses.py --capture <名>` 将实测微调后的姿态写入 `config/poses.yaml`，`get_pose()` 会自动优先使用标定值。
 
 ## 记录字段
 
@@ -47,14 +50,14 @@ python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 --object 
 
 | 字段 | 含义 |
 | :--- | :--- |
-| `timestamp` | 执行时间 |
-| `operator` | 操作人 |
-| `object` | 物体名 |
-| `pose` | 使用的姿态 |
-| `speed_scale` | 速度放缩 |
-| `hold_s` | 保持时间 |
-| `result` | `ok` / `aborted` |
-| `notes` | 备注（失败原因、异常） |
+| `timestamp` / `operator` | 执行时间与操作人 |
+| `object` / `pose` | 物体名与使用的姿态 |
+| `speed_scale` / `hold_s` | 速度放缩与保持秒数 |
+| `hold_current_ma` / `contact_current_ma` | 目标限流与接触判定阈值（mA） |
+| `contacted` / `peak_current_ma` | 是否触发接触提前停止、保持期峰值电流 |
+| `grasp_mode` | `squeeze` / `contact` / `position` / `sweep_position` |
+| `final_angles` | 保持结束、松开前的 10 主动关节读回角（rad） |
+| `result` / `notes` | `ok` / `slip` / `crush` / `fail` / `aborted` 与备注 |
 
 ## 这一项要做到什么程度
 
@@ -64,7 +67,5 @@ python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 --object 
 
 ## 注意
 
-- 力位混合还没接：当前只做位置控制，夹持力靠姿态深度控制。
-  O10 支持位置+电流混合，接之前先读官方 `demo_mix_ctrl_pos_vel_torque.py`，
-  且**不要同时混用 current threshold control 与 MixControl**。
+- 2026-12-16 真机实测确认官方 `mix_control_by_pt` 混控在本机固件上不驱动电机（见 `docs/decisions.md` D3），限力统一使用 `squeeze_to_current`（`--squeeze-current`），详见 [docs/grasp_control.md](../../docs/grasp_control.md)。
 - 任何会让手动的改动，先 dry-run 再 `--yes`。

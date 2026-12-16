@@ -7,7 +7,7 @@
 
 | 人 | 时间 | 主责 | 看哪份待办 |
 | :--- | :--- | :--- | :--- |
-| 高源 | 09:00–13:00（真机） | Demo 1 真机抓取、标定、底座 CAD、Demo 2 上机 | [todos/gaoyuan.md](todos/gaoyuan.md) |
+| 高源 | 09:00–13:00（真机） | Demo 1 真机抓取、标定、底座 CAD、Demo 2 视觉抓取 | [todos/gaoyuan.md](todos/gaoyuan.md) |
 | 冯连鹏 | 14:00–18:00（真机）+ 其余仿真 | MuJoCo 仿真、关节映射、Demo 3 | [todos/fenglianpeng.md](todos/fenglianpeng.md) |
 
 ---
@@ -26,9 +26,10 @@ cd omnihand-o10-bench
 sudo ./scripts/setup_permissions.sh
 ```
 
-**判定标准（三条都过才算完成）**：
+**判定标准（先激活 `.venv`，三条都过才算完成）**：
 
 ```bash
+source .venv/bin/activate
 ./scripts/self_check.sh          # 最后一行：结果：通过
 python3 sim/load_model.py        # 打印 nq=32 nu=20
 python3 sim/train_smoke.py       # 打印 PPO ... 训练完成
@@ -43,22 +44,22 @@ python3 sim/train_smoke.py       # 打印 PPO ... 训练完成
 ### 高源
 
 - [ ] 三条判定标准全过
-- [ ] 手写一遍 `faq.md` 的 13 个坑（确认自己能排）
-- [ ] 复现今天的动作：
+- [ ] 通读一遍 `faq.md` 的 13 个坑（确认自己能排）
+- [ ] 复现基础动作：
       `python3 scripts/open_pose.py --yes`
       `python3 demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 3 --speed 1.0`
       `python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 2 --speed 0.5`
 - [ ] 底座 CAD 出图 → PETG 打印第一版 → 桌夹固定
-- [ ] 跑通第一次 PR（改一行注释都行，走一遍流程）
+- [ ] 在 `dev/gaoyuan` 分支跑通一次 `ruff check . && pytest` → `git commit` → `git push origin dev/gaoyuan`
 
 ### 冯连鹏
 
 - [ ] 三条判定标准全过
 - [ ] 确认渲染：`MUJOCO_GL=egl python3 sim/load_model.py`
-- [ ] 有 GPU 就装 CUDA 版 torch，`torch.cuda.is_available()` 为 True
-- [ ] 关节映射核对：MuJoCo 关节名 ↔ `core_sdk/limits.py` ↔ 真机读回顺序（写进 `sim/JOINT_MAPPING.md`）
+- [ ] RTX 5060 装 CUDA 12.8 版 torch（`cu128`），确认 `torch.cuda.is_available()` 为 True
+- [ ] 核对关节映射表：对照 `sim/JOINT_MAPPING.md` 完成 MuJoCo 侧与真机并排截图核验
 - [ ] 搭 `sim/demo3/` 场景骨架（物体 + 奖励 + 指标）
-- [ ] 跑通第一次 PR
+- [ ] 在 `dev/fenglianpeng` 分支跑通一次 `ruff check . && pytest` → `git commit` → `git push origin dev/fenglianpeng`
 
 ---
 
@@ -69,8 +70,8 @@ python3 sim/train_smoke.py       # 打印 PPO ... 训练完成
 | 09:00 | 站会 10 分钟：昨天做了什么、今天做什么、卡在哪 |
 | 上机前 | `./scripts/pre_demo_check.sh` 通过才动手 |
 | 干活 | 只在自己的 `dev/<名字>` 分支上改；改完 `ruff check . && pytest` |
-| 收工前 | `python3 scripts/open_pose.py --yes` → 断电 → `git push` → 在群里打卡 |
-| 收工后 | 日志会自动生成（21:30），也可手动：`docs/worklogs/` 下一天一篇 |
+| 收工前 | `python3 scripts/open_pose.py --yes` → 断电 → 本地 `git commit` 存档（完成一块功能再 `git push origin dev/<名字>`）→ 群里打卡 |
+| 收工后 | 在 `docs/worklogs/YYYY-MM/` 下更新当日日志（一天一篇） |
 
 ---
 
@@ -100,7 +101,7 @@ python3 sim/train_smoke.py       # 打印 PPO ... 训练完成
 4. **不私自调大** `config/o10_config.yaml` 的限速/限幅/电流；
 5. 离场必做：`open_pose.py` → 断电。
 
-> 完整风险清单见 [safety_audit.md](safety_audit.md)（23 项，含"混控不可用""无触觉""掉线保持姿态"等已知限制）。
+> 完整风险清单见 [safety_audit.md](safety_audit.md)（25 项，含"混控不可用""无触觉""掉线保持姿态"等已知限制）。
 
 ---
 
@@ -136,5 +137,5 @@ git add -A && git commit -m "wip: 调海绵块姿态"
 
 | 人 | 验收物 |
 | :--- | :--- |
-| 高源 | 三条判定标准 ✅ + 两个固定演示跑通录像 + 底座 CAD 文件与打印件 + 1 个已合并 PR |
-| 冯连鹏 | 三条判定标准 ✅ + 关节映射表 + `sim/demo3/` 场景能跑 + 1 个已合并 PR |
+| 高源 | 三条判定标准 ✅ + 两个固定演示跑通录像 + 底座 CAD 文件与打印件 + `dev/gaoyuan` 首次推送通过 CI |
+| 冯连鹏 | 三条判定标准 ✅ + 关节映射表复核 + `sim/demo3/` 场景能跑 + `dev/fenglianpeng` 首次推送通过 CI |

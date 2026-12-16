@@ -52,9 +52,9 @@ DEFAULT_GRASP_MAX_CURRENT_MA = 600
 DEFAULT_CONTACT_CURRENT_MA = 300   # 绝对阈值（兜底）
 DEFAULT_CONTACT_DELTA_MA = 250     # 相对基线增量（辅助判据；空夹本身也会升到 ~200 mA）
 DEFAULT_CONTACT_ANGLE_ERROR_RAD = 0.12
-DEFAULT_MAX_TEMPERATURE_C = 70  # 电机温度绝对上限（℃，超过立即停止并报错）
-DEFAULT_MAX_TEMPERATURE_RISE_C = 15  # 相对升温上限：本机空载读数 37–45℃，绝对值不可靠  # 位置误差判据：指令走了但实际跟不上 = 被挡住
-DEFAULT_HOLD_CURRENT_MA = 200
+DEFAULT_MAX_TEMPERATURE_C = 70       # 电机温度绝对上限（℃，超过立即停止并报错）
+DEFAULT_MAX_TEMPERATURE_RISE_C = 15  # 相对升温上限：本机空载读数 37–45℃，绝对值不可靠
+DEFAULT_HOLD_CURRENT_MA = 350        # 与 config/o10_config.yaml grasp.hold_current_ma 保持一致
 STALL_PROGRESS_EPS = 0.02   # 视为"有推进"的最小弧度改善
 STALL_MIN_REMAINING = 0.08  # 残差小于这个值时不判卡住（收尾阶段）
 
@@ -94,7 +94,7 @@ class SafeOmniHand:
         contact_angle_error_rad: float = DEFAULT_CONTACT_ANGLE_ERROR_RAD,
         max_temperature_c: int = DEFAULT_MAX_TEMPERATURE_C,
         max_temperature_rise_c: int = DEFAULT_MAX_TEMPERATURE_RISE_C,
-        hold_current_ma: int = DEFAULT_HOLD_CURRENT_MA,
+        hold_current_ma: int | None = None,
         feedback_every_n: int = 5,
         solver: object | None = None,
         hand: object | None = None,
@@ -144,9 +144,13 @@ class SafeOmniHand:
         self.max_temperature_c = int(max_temperature_c)
         self.max_temperature_rise_c = int(max_temperature_rise_c)
         self._temp_baseline: int | None = None
-        self.hold_current_ma = int(hold_current_ma)
         if not 0 < self.grasp_max_current_ma <= 1000:
             raise ValueError(f"grasp_max_current_ma 必须在 1–1000 之间，收到 {grasp_max_current_ma!r}")
+        self.hold_current_ma = (
+            min(DEFAULT_HOLD_CURRENT_MA, self.grasp_max_current_ma)
+            if hold_current_ma is None
+            else int(hold_current_ma)
+        )
         for name, value in (
             ("contact_current_ma", self.contact_current_ma),
             ("contact_delta_ma", self.contact_delta_ma),
@@ -576,6 +580,7 @@ class SafeOmniHand:
 
         返回 dict：angles / currents / peak_ma / contacted / reason。
         """
+        self._require_initialized()
         target = self._validate_target(target_angles)
         cap_value = self.hold_current_ma if current_ma is None else int(current_ma)
         cap = self.clamp_currents(cap_value)
@@ -585,7 +590,19 @@ class SafeOmniHand:
             raise ValueError(f"speed_scale 必须为正数，收到 {speed_scale!r}")
 
         start = self.get_active_angles()
-        deep = [joint.clamp(value + squeeze_extra_rad) for value, joint in zip(target, self.joints, strict=True)]
+        # 仅对实际发生明显闭合的关节沿闭合方向（target - start）外推 squeeze_extra_rad，
+        # 既正确处理负向闭合关节（如 R_thumb_abad_joint），又不把原本保持张开的手指压弯。
+        deep: list[float] = []
+        active_dir: list[float] = []
+        for s0, value, joint in zip(start, target, self.joints, strict=True):
+            diff = value - s0
+            if abs(diff) > 0.04:
+                direction = math.copysign(1.0, diff)
+                deep.append(joint.clamp(value + direction * squeeze_extra_rad))
+                active_dir.append(direction)
+            else:
+                deep.append(joint.clamp(value))
+                active_dir.append(0.0)
 
         distance = max((abs(d - s0) for s0, d in zip(start, deep, strict=True)), default=0.0)
         if distance <= 1e-6:
@@ -624,6 +641,7 @@ class SafeOmniHand:
             self.last_move_info["cycles"] = i
             self._sleep(interval)
             if i % every_n == 0:
+                self.check_temperature()
                 currents = self.get_currents()
                 peak = max(currents, default=0)
                 peak_overall = max(peak_overall, peak)
@@ -661,19 +679,26 @@ class SafeOmniHand:
             self.move_to(relaxed, speed_scale=max(scale, 0.5))
             angles = self.get_active_angles()
 
-        # 力收敛：位置模式夹硬物时，电流对位置极其敏感，用几次微调把电流调进 [60%, 100%] 区间
+        # 力收敛：位置模式夹硬物时，电流对位置极其敏感，沿各主动闭合方向微调使电流落入 [60%, 100%]
         for _ in range(4):
             if not squeeze_info.get("stopped_early"):
                 break
             peak = max(self.get_currents(), default=0)
             if 0.6 * limit <= peak <= limit:
                 break
-            delta = 0.012 if peak < 0.6 * limit else -0.012
-            angles = [
-                self.joints[index].clamp(a - delta if a > 0.05 else a)
-                for index, a in enumerate(self.get_active_angles())
-            ]
-            self.move_to(angles, speed_scale=0.4)
+            # peak 偏低 -> 沿闭合方向加紧；peak 偏高 -> 沿反方向松开（不越过起点）
+            step = 0.012 if peak < 0.6 * limit else -0.012
+            cur = self.get_active_angles()
+            adjusted: list[float] = []
+            for index, (a, s0, direction) in enumerate(zip(cur, start, active_dir, strict=True)):
+                if direction == 0.0:
+                    adjusted.append(a)
+                    continue
+                candidate = a + direction * step
+                if step < 0 and (candidate - s0) * direction < 0:
+                    candidate = s0
+                adjusted.append(self.joints[index].clamp(candidate))
+            self.move_to(adjusted, speed_scale=0.4)
             angles = self.get_active_angles()
 
         if hold_s > 0:
@@ -784,6 +809,12 @@ class SafeOmniHand:
         speed = self.max_joint_speed_rad_s * scale
         distance = max((abs(t - s) for s, t in zip(start, target, strict=True)), default=0.0)
         if distance <= 1e-6:
+            self.last_move_info = {
+                "mode": "stream",
+                "stopped_early": False,
+                "reason": "already",
+                "cycles": 0,
+            }
             return list(start)
 
         # smoothstep 缓动（3x²-2x³）：起步/收尾慢、中间快。峰值速度是平均的 1.5 倍，
@@ -855,6 +886,7 @@ class SafeOmniHand:
                     else:
                         reason = f"contact: 电流 {peak} mA ≥ {stop_on_current_ma} mA"
                     self.last_move_info.update({"stopped_early": True, "reason": reason})
+                    contact_info = dict(self.last_move_info)
                     # 关键安全动作：停在"顶住"的位置会持续大电流，必须回退一点卸力
                     if back_off_rad > 0:
                         actual = self.get_active_angles()
@@ -866,9 +898,8 @@ class SafeOmniHand:
                                 self.joints[index].clamp(a + math.copysign(step, room) if room else a)
                             )
                         self._move_to_stream(relaxed, 0.5, None, feedback_every_n=every_n)
-                        self.last_move_info.update(
-                            {"stopped_early": True, "reason": reason, "backed_off_rad": back_off_rad}
-                        )
+                        contact_info["backed_off_rad"] = back_off_rad
+                        self.last_move_info = contact_info
                     return last_command
 
             if time.monotonic() - started > budget:
@@ -965,7 +996,6 @@ class SafeOmniHand:
                     f"move_to 超时（{budget:.1f}s，已执行 {now - started:.1f}s）："
                     "关节没有在预期时间内到位，请检查供电、连接与是否被卡住。"
                 )
-            self._sleep(dt)
 
     def open_pose(
         self,

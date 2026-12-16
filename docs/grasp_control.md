@@ -34,7 +34,7 @@ grasp:
   contact_angle_error_rad: 0.12 # 主判据：指令已走但实际角度差 ≥0.12 rad = 被挡住
   contact_current_ma: 300       # 兜底：绝对电流阈值
   contact_delta_ma: 250         # 辅助：电流比开始时上升 250 mA
-  hold_current_ma: 200          # 保持电流
+  hold_current_ma: 350          # 默认夹持电流上限（与 config/o10_config.yaml 一致）
   feedback_every_n: 5           # 每 5 个周期采样一次（50Hz → 10Hz）
 ```
 
@@ -55,23 +55,25 @@ grasp:
 
 ## 3. 主流程（`grasp_demo.py` 已内置）
 
+软/易变形物体推荐使用 `--squeeze-current`（位置流送 + 电流到限即停 + 回退 + 力收敛）：
+
 ```text
-张开 → 预抓握 → close_until_contact（碰到即停）
-      → 力位混合保持 N 秒（每 0.1s 采电流，记录峰值）
+张开 → 预抓握 → squeeze_to_current（位置流送 + 电流到限即停 + 回退卸力 + 力收敛）
+      → 保持 N 秒（每 0.1s 采电流，记录峰值与抓握姿态）
       → release + 张开
 ```
 
-对照用 `--position-only` 可退回旧行为（纯位置闭合），便于比较两种方式。
+硬物对照可使用默认 `close_until_contact`（位置误差主判据）或 `--position-only`（纯位置闭合）。
 
 ## 4. 电流标定（必须做一次）
 
-`scripts/calibrate_grasp.py` 逐档试电流，记录实测峰值与是否滑脱：
+`scripts/calibrate_grasp.py` 使用 `squeeze_to_current` 逐档试电流，每档张开后再询问是否滑脱：
 
 ```bash
 python3 scripts/calibrate_grasp.py --object 海绵块 --pose power --yes --interactive
 ```
 
-产出 `results/grasp_calib_<时间>.csv`，字段含 `current_cmd_ma / peak_current_ma / slipped`。
+产出 `demos/demo1_grasp/results/grasp_calib_<时间>.csv`，字段含 `current_cmd_ma / peak_current_ma / slipped`。
 **建议每个物体都标一次**，把"不压扁又不滑脱"的电流窗口记下来，写进 `poses` 或备注。
 
 ## 5. 与电源限流 1.50 A 的关系（需要实测确认）

@@ -43,7 +43,9 @@ def test_tactile_unit_reads_serial_numbers():
     info = probe_tactile(TactileHand())
     assert info["count"] == 3
     assert info["serial_numbers"] == ["SN-0", "SN-1", "SN-2"]
-    assert "触觉版" in tactile_verdict(info)
+    verdict = tactile_verdict(info)
+    assert "数量不可信" in verdict
+    assert "按压" in verdict
 
 
 def test_broken_interface_is_reported_as_unknown():

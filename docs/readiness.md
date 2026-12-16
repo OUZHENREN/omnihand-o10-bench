@@ -1,7 +1,6 @@
 # 上机就绪清单（正式开工前逐项勾）
 
-> 更新：**2026-12-11**。状态：代码与文档已就绪，**环境与硬件尚未就绪**（本机实测无 `.venv`、无 `omnihand` 包、无 `can0`、未检测到 CAN 适配器）。
-> 状态：**环境已于 2026-12-16 完成**（CAN-FD/力控/免密/仿真栈全部验证通过），下面的表格保留作历史清单；最新进度见 §4。
+> 更新：**2026-12-16**。环境与真机链路已打通（CAN-FD / 限力挤压 / 免密 / 仿真栈全部验证通过），最新进度见 §7；下方 §1–§6 保留作新人复现核对模板。
 > 负责人：逐项确认；✅=完成，⬜=未做，⚠️=有风险。
 
 ## 1. 硬件（只有线下能确认）
@@ -26,8 +25,8 @@
 | `.venv` + 依赖 | ⬜ | `./scripts/setup_env.sh && source .venv/bin/activate` |
 | 官方 `omnihand` Python 包 | ⬜ | `./scripts/setup_env.sh` 自动下载 v1.1.13 并装 wheel；见 [sdk_install.md](sdk_install.md) |
 | `can0` 能拉起 | ⬜ | `./scripts/bringup_can.sh` → `ip -details link show can0` |
-| 只读自检 | ⬜ | `python3 scripts/check_hardware.py`（应打印 10 关节 + tactile=0） |
-| 单测 | ⬜ | `pytest`（当前 52 项，新增后 60+） |
+| 只读自检 | ⬜ | `python3 scripts/check_hardware.py`（10 关节 OK；标准版触觉按压恒 0） |
+| 单测 | ⬜ | `pytest`（全绿通过） |
 | MuJoCo（冯连鹏） | ⬜ | `pip install -e ".[sim]"`；`python3 sim/load_model.py` |
 | AprilTag（高源） | ⬜ | `pip install -e ".[vision]"`；`python3 demos/demo2_vision_grasp/detect_tags.py` |
 
@@ -73,12 +72,12 @@ python3 scripts/open_pose.py              # 第一次动作，低速度，手边
 
 ---
 
-## 4. 现状更新（2026-12-16，已完成项）
+## 7. 现状更新（2026-12-16，已完成项）
 
 | 项 | 状态 | 证据 |
 | :--- | :---: | :--- |
 | CAN-FD 链路 | ✅ | `can0` UP、1 Mbps/5 Mbps、H/L 已对正、收发 0 错误 |
-| 关节读取 | ✅ | 10 关节在限位内；编码往返误差 0.005 rad |
+| 关节读取与方向 | ✅ | 10 关节在限位内；编码往返误差 0.005 rad；10 关节方向已核对 |
 | 触觉 | ✅ 确认无 | 按压后数据仍全 0（标准版） |
 | 位置控制 | ✅ | 0.67 s 开合（speed 1.0），末端误差 0.02 rad |
 | 接触检测 | ✅ | 位置误差为主判据，空夹不误报 |
@@ -86,5 +85,6 @@ python3 scripts/open_pose.py              # 第一次动作，低速度，手边
 | 两个固定演示 | ✅ | `quick` / `pinch`（食指+拇指）真机跑通 |
 | 环境（Python/RL） | ✅ | torch/gymnasium/SB3/pandas/… 已装，PPO 冒烟通过 |
 | 渲染 | ✅ | `MUJOCO_GL=egl` 与 `osmesa` 均可离屏渲染 |
-| 免密 | ✅ | `check_hardware.py` 不再需要 sudo |
-| 待办 | ⬜ | 合 main、建分支、底座 CAD、Demo 2/3 |
+| 免密 | ✅ | `check_hardware.py` / `pre_demo_check.sh` 免 sudo 通过 |
+| 协作基建 | ✅ | `main` 规则集保护（仅 Admin bypass）+ 协作者 + `CODEOWNERS` + 四分支已对齐 |
+| 待办 | ⬜ | 底座 CAD 打印、Demo 1 标定采集、Demo 2 顺接、Demo 3 仿真 |

@@ -52,21 +52,15 @@ git switch dev/gaoyuan && git merge main   # 把 main 合回自己分支，避�
 谁后合并谁解决。改同一份文件前，先在群里说一句"我要改 xxx"。
 `core_sdk/`、`config/o10_config.yaml`、`docs/index.md`、`docs/manifest.yaml` 只有负责人改。
 
-## 5. 关于 GitHub 规则集（需要你处理一次）
+## 5. `main` 的保护机制（双保险）
 
-现在 `main` 被规则集 `protect-main` 强制"必须走 PR"，所以直接 `git push origin main` 会被拒：
+远端 `main` 由 GitHub 规则集 **`protect-main`** 强制保护，并配合本地 `pre-push` 钩子（`bootstrap.sh` 会自动安装）：
 
-```text
-remote: - Changes must be made through a pull request.
-```
+- **师弟（`write` 权限）**：无法直接 `git push origin main`（服务端直接拒绝），即便开 PR 也必须通过 CI 检查且经负责人批准后才能合并；日常只推自己的 `dev/gaoyuan` 或 `dev/fenglianpeng`，完全不受限。
+- **负责人（仓库 `admin` 权限）**：已在 `protect-main` 中配置 Admin bypass，里程碑本地合并完后直接用 `ALLOW_MAIN_PUSH=1 git push origin main` 即可推送，无需自己给自己开 PR。
+- 合并完 `main` 后，把 `main` 快进或合回各条 `dev/*` 分支，避免长期分叉。
 
-**既然不想反复手动合并，建议关掉它**（一次操作，以后都省事）：
-
-> 仓库 → Settings → Rules → Rulesets → `protect-main` → 右上 **Disable**（或删除）
-
-关掉之后，本地合并完直接 `ALLOW_MAIN_PUSH=1 git push origin main` 即可（本地钩子默认拦 main，加这个前缀放行）。
-
-如果暂时不想关，也没关系：里程碑时开**一次** PR 合并即可，不用每次小事都开。
+> 注意：当前仓库保持 Public 使免费账号下的服务端规则集生效；若日后改 Private，请先用学校邮箱开通 GitHub Student Pack（免费 Pro）以继续保持服务端强制拦截。
 
 ## 6. 分支约定
 

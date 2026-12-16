@@ -104,8 +104,9 @@ def main() -> int:
             rms, camera_matrix, dist, _rvecs, _tvecs = cv2.calibrateCamera(
                 obj_points, img_points, image_size, None, None
             )
-            CALIB_DIR.mkdir(parents=True, exist_ok=True)
-            with open(args.out, "w", encoding="utf-8") as f:
+            out_path = Path(args.out)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(out_path, "w", encoding="utf-8") as f:
                 yaml.safe_dump(
                     {
                         "camera_matrix": camera_matrix.tolist(),

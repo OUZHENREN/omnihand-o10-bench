@@ -29,20 +29,49 @@ DEFAULT_SCENE = MJCF_DIR / "scene.xml"
 DEFAULT_MODEL = DEFAULT_SCENE
 
 
-def static_report(path: Path) -> int:
-    """不依赖 mujoco 的静态结构报告。"""
-    root = ET.parse(str(path)).getroot()
+def _collect_mjcf_elements(path: Path, seen: set[Path] | None = None) -> tuple[list, list, list]:
+    """递归解析 MJCF 及其 <include file="..."/>，汇总 worldbody 下的 body/joint/geom。"""
+    resolved = path.resolve()
+    visited = set() if seen is None else seen
+    if resolved in visited:
+        return [], [], []
+    visited.add(resolved)
+
+    root = ET.parse(str(resolved)).getroot()
     worldbody = root.find("worldbody")
-    scope = worldbody if worldbody is not None else root
-    # 只统计 worldbody 下的关节；<equality> 里的 <joint> 是约束引用，不是关节定义
-    joints = list(scope.iter("joint"))
-    bodies = list(scope.iter("body"))
-    geoms = list(scope.iter("geom"))
+    # 只统计 worldbody 下的真实几何与关节；跳过纯资产文件（<default>/<asset>）与 <equality>
+    if worldbody is not None:
+        bodies = list(worldbody.iter("body"))
+        joints = list(worldbody.iter("joint"))
+        geoms = list(worldbody.iter("geom"))
+    else:
+        bodies, joints, geoms = [], [], []
+
+    for inc in root.findall("include"):
+        rel = inc.get("file")
+        if not rel:
+            continue
+        child = (resolved.parent / rel).resolve()
+        if not child.exists():
+            raise FileNotFoundError(f"MJCF include 目标不存在：{child}（来自 {resolved}）")
+        cb, cj, cg = _collect_mjcf_elements(child, visited)
+        bodies.extend(cb)
+        joints.extend(cj)
+        geoms.extend(cg)
+    return bodies, joints, geoms
+
+
+def static_report(path: Path) -> int:
+    """不依赖 mujoco 的静态结构报告（自动展开 <include>）。"""
+    bodies, joints, geoms = _collect_mjcf_elements(path)
 
     print(f"[静态] {path}")
     print(f"  body={len(bodies)}  joint={len(joints)}  geom={len(geoms)}")
     for joint in joints:
         print(f"  joint {joint.get('name'):<24} type={joint.get('type', 'hinge(默认)')}")
+    if not joints:
+        print("❌ 静态解析未发现任何关节，请检查 MJCF 文件与 <include> 路径。", file=sys.stderr)
+        return 1
     return 0
 
 

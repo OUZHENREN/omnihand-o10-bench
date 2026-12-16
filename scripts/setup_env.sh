@@ -31,8 +31,8 @@ python3 -m pip install --upgrade pip
 if ! python3 -c "import torch" >/dev/null 2>&1; then
     export PIP_INDEX_URL="${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
     if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
-        echo "   检测到 GPU → 安装 CUDA 版 torch"
-        pip install torch --index-url https://download.pytorch.org/whl/cu124
+        echo "   检测到 GPU → 安装 CUDA 12.8 版 torch（兼容 RTX 30/40/50 系）"
+        pip install torch --index-url https://download.pytorch.org/whl/cu128
     else
         echo "   未检测到 GPU → 安装 CPU 版 torch（约 200 MB）"
         pip install torch --index-url https://download.pytorch.org/whl/cpu

@@ -7,12 +7,72 @@ import pytest
 from demos.demo1_grasp.poses import POSES, all_poses, get_pose, suggest_pose, validate_pose
 
 
-def test_every_pose_is_inside_official_limits():
-    # all_poses() 内部会逐项校验限位，越界会直接抛错
+def test_every_pose_is_inside_official_limits(monkeypatch, tmp_path):
+    # 隔离本地可能存在的 config/poses.yaml，避免标定新增自定义姿态后打断内置单测
+    import demos.demo1_grasp.poses as poses_mod
+
+    monkeypatch.setattr(poses_mod, "POSE_OVERRIDE_PATH", tmp_path / "poses.yaml")
     poses = all_poses("RIGHT")
     assert set(poses) == set(POSES)
     for name, values in poses.items():
         assert len(values) == 10, name
+
+
+def test_grasp_demo_write_record_accepts_grasp_mode(monkeypatch, tmp_path):
+    import csv
+
+    import demos.demo1_grasp.grasp_demo as gd
+
+    monkeypatch.setattr(gd, "RESULTS_DIR", tmp_path)
+    assert "grasp_mode" in gd.CSV_HEADER
+    path = gd.write_record(
+        {
+            "timestamp": "2026-12-16T19:00:00",
+            "operator": "高源",
+            "object": "海绵块",
+            "pose": "power",
+            "speed_scale": 0.5,
+            "hold_s": 1.0,
+            "hold_current_ma": 350,
+            "contact_current_ma": 300,
+            "contacted": True,
+            "peak_current_ma": 280,
+            "grasp_mode": "squeeze",
+            "final_angles": "0.100 " * 9 + "0.100",
+            "result": "ok",
+            "notes": "",
+        }
+    )
+    with open(path, encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 1
+    assert rows[0]["grasp_mode"] == "squeeze"
+
+
+def test_calibrate_poses_clamps_tiny_limit_noise(tmp_path):
+    from scripts.calibrate_poses import sanitize_captured_angles, write_override
+
+    noisy = [-0.04, 0.06, -0.002, 0.005, -0.001, 0.0, -0.001, 0.0, -0.001, 0.0]
+    clamped, notes = sanitize_captured_angles(noisy, side="RIGHT")
+    assert notes
+    assert clamped[0] == pytest.approx(-0.03)
+    assert clamped[2] == pytest.approx(0.0)
+    assert clamped[4] == pytest.approx(0.0)
+
+    out = write_override("open_cal", noisy, side="RIGHT", path=tmp_path / "poses.yaml")
+    assert out.exists()
+
+
+def test_load_model_static_expands_includes():
+    from pathlib import Path
+
+    from sim.load_model import DEFAULT_SCENE, _collect_mjcf_elements, static_report
+
+    bodies, joints, geoms = _collect_mjcf_elements(Path(DEFAULT_SCENE))
+    assert len(joints) == 32
+    assert len(bodies) >= 32
+    assert len(geoms) >= 32
+    assert static_report(Path(DEFAULT_SCENE)) == 0
 
 
 def test_open_pose_is_all_zero():

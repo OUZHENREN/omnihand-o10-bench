@@ -44,9 +44,26 @@ echo "   bitrate 1000000 / dbitrate 5000000 / sample-point 0.8 / dsample-point 0
 
 echo
 echo "── 5. 总线是否有数据（2 秒）───────────────"
+FRAMES=0
 if command -v candump >/dev/null; then
-    timeout 2 candump "${IFACE}" 2>&1 | head -5 || true
-    echo "   （有帧 = 手在回应；全空 = 检查电源、CAN_H/L 是否接反、波特率）"
+    OUT="$(timeout 2 candump "${IFACE}" 2>&1 | head -5)"
+    if [ -n "${OUT}" ]; then
+        echo "${OUT}"
+        FRAMES=$(echo "${OUT}" | grep -c "can0\|${IFACE}")
+    else
+        echo "   （2 秒内无帧）"
+    fi
 else
     echo "（未安装 can-utils：sudo apt install -y can-utils）"
+fi
+
+echo
+echo "── 6. 结论 ────────────────────────────────"
+if [ "${FRAMES}" -gt 0 ]; then
+    echo "✅ 总线上有帧。下一步：sudo .venv/bin/python scripts/check_hardware.py"
+else
+    echo "⚠️  静默不一定代表故障：灵巧手是【被动应答】设备，没有请求就不发帧。"
+    echo "   真正的验证要主动查询（需要 CAP_NET_RAW，用 sudo）："
+    echo "     sudo .venv/bin/python scripts/check_hardware.py"
+    echo "   若这一步初始化失败 → 断电后把 H / L 两根对调再试。"
 fi

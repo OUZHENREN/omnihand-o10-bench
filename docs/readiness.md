@@ -24,7 +24,7 @@
 | WSL2 + Ubuntu 24.04 | ⬜ | `wsl -l -v`，见 `docs/onboarding.md` |
 | 仓库在 WSL 家目录 | ⬜ | `~/omnihand-o10-bench`，不要在 `/mnt/e` |
 | `.venv` + 依赖 | ⬜ | `./scripts/setup_env.sh && source .venv/bin/activate` |
-| 官方 `omnihand` Python 包 | ⬜ | 按 SDK 的 `README_zh_cn.md` 装 linux/x64 包 + `sudo ./setup_udev.sh` |
+| 官方 `omnihand` Python 包 | ⬜ | `./scripts/setup_env.sh` 自动下载 v1.1.13 并装 wheel；见 [sdk_install.md](sdk_install.md) |
 | `can0` 能拉起 | ⬜ | `./scripts/bringup_can.sh` → `ip -details link show can0` |
 | 只读自检 | ⬜ | `python3 scripts/check_hardware.py`（应打印 10 关节 + tactile=0） |
 | 单测 | ⬜ | `pytest`（当前 52 项，新增后 60+） |
@@ -70,3 +70,21 @@ python3 scripts/open_pose.py              # 第一次动作，低速度，手边
 3. **被动关节**在仿真里是自由自由度，真机由连杆带动，姿态会有偏差。
 4. **手眼标定**尚未做，Demo 2 先用"固定工位 + 人工摆位"近似。
 5. 网络偶发 TLS 抖动，`git push` 失败时重试即可。
+
+---
+
+## 4. 现状更新（2026-12-16，已完成项）
+
+| 项 | 状态 | 证据 |
+| :--- | :---: | :--- |
+| CAN-FD 链路 | ✅ | `can0` UP、1 Mbps/5 Mbps、H/L 已对正、收发 0 错误 |
+| 关节读取 | ✅ | 10 关节在限位内；编码往返误差 0.005 rad |
+| 触觉 | ✅ 确认无 | 按压后数据仍全 0（标准版） |
+| 位置控制 | ✅ | 0.67 s 开合（speed 1.0），末端误差 0.02 rad |
+| 接触检测 | ✅ | 位置误差为主判据，空夹不误报 |
+| 限力挤压 | ✅ | 电流到限即停并回退（700 mA → 14 mA） |
+| 两个固定演示 | ✅ | `quick` / `pinch`（食指+拇指）真机跑通 |
+| 环境（Python/RL） | ✅ | torch/gymnasium/SB3/pandas/… 已装，PPO 冒烟通过 |
+| 渲染 | ✅ | `MUJOCO_GL=egl` 与 `osmesa` 均可离屏渲染 |
+| 免密 | ✅ | `check_hardware.py` 不再需要 sudo |
+| 待办 | ⬜ | 合 main、建分支、底座 CAD、Demo 2/3 |

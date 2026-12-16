@@ -63,15 +63,18 @@ check_module numpy required "pip install -r requirements.txt"
 check_module cv2 optional "pip install -e '.[vision]'"
 check_module pupil_apriltags optional "pip install -e '.[vision]'"
 check_module mujoco optional "pip install -e '.[sim]'"
-check_module omnihand optional "按 third_party/agilink_omnihand_sdk/README_zh_cn.md 安装"
+check_module omnihand optional "运行 ./scripts/setup_env.sh，或见 docs/sdk_install.md"
 
 head "官方资产与 SDK"
 [ -f "assets/omnihand_description/urdf/omnihand_right.urdf" ] \
     && ok "官方 URDF 在库" || bad "assets/omnihand_description/urdf 缺失"
 [ -f "assets/omnihand_description/mjcf/omnihand_right.xml" ] \
     && ok "官方 MuJoCo 模型在库" || bad "assets/omnihand_description/mjcf 缺失"
-[ -d "third_party/agilink_omnihand_sdk" ] \
-    && ok "官方 SDK 已拉取" || warn "未拉取 SDK：./scripts/setup_env.sh"
+if [ -d "third_party/omnihand_sdk" ] || [ -d "third_party/agilink_omnihand_sdk" ]; then
+    ok "官方 SDK 发布包已就位"
+else
+    warn "未下载 SDK 发布包：./scripts/setup_env.sh"
+fi
 
 head "CAN 链路（没有硬件时可忽略）"
 if ip link show can0 >/dev/null 2>&1; then

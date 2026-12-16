@@ -1,34 +1,30 @@
 # 待办：负责人
 
-> 只改自己的文件，避免冲突。更新日期：2026-12-11。
+> 更新：2026-12-16。分支 `dev/lead`；只改 `docs/`、`core_sdk/`、`config/`、`.github/`。
 
-## 开工前（12.11–12.13）
+## 本周（12.17–12.21）
 
-- [ ] 在 GitHub 仓库设置里开启 `main` 分支保护：Require pull request before merging
-- [ ] 邀请 高源、冯连鹏 为 collaborator（或让他们 fork）
-- [ ] 把 DSH 的模型/API Key 私下发给两人（不要进仓库、不要发群）
-- [ ] 打印《第一次上机安全检查清单》（docs/onboarding.md 第 9 节）贴到工位
-- [ ] 确认硬件到货：24 V 稳压电源、CAN-FD 适配器、USB 相机、50 N 推拉力计、测试道具
+- [x] 环境收尾：`libosmesa6`/`mesa-utils`、`MUJOCO_GL=egl`、免密（setcap + udev）
+- [x] 仓库基建：`.gitattributes`、`.github/CODEOWNERS`、PR/Issue 模板
+- [x] 脚本：`bootstrap.sh`、`setup_workstation.sh`、`setup_permissions.sh`、`export_env.sh`、`fetch_sdk.sh`
+- [x] 文档：`handover.md`、`faq.md`、`sim_setup_wsl.md`、`tech_stack.md`
+- [ ] 建分支：`dev/gaoyuan`、`dev/fenglianpeng`、`dev/integration`（GitHub 网页 + 本地）
+- [ ] 合 `dev/lead` → `main`（PR，44+ 提交）
+- [ ] GitHub 网页：邀请两位 collaborator；给 `main` 勾必需状态检查 `test (3.10)`/`test (3.12)`
+- [ ] 决定仓库 public → private（含真实姓名/学校/序列号）
+- [ ] 挂 Release：SDK 离线 zip + `requirements-lock.txt`
+- [ ] 陪两位各完成第一次 PR（选一个小改动练流程）
+- [ ] 打印「上机安全检查清单」+ 棋盘格标定板（A4 9×6 25 mm）
 
-## 12.14–12.15：环境日
+## 每周固定
 
-- [ ] 周一 10 分钟站会：明确"只推进 Demo 1，Demo 2/3 暂停"
-- [ ] 盯两人跑通 `./scripts/self_check.sh` 和 `pytest`
-- [ ] 解决环境问题（WSL/VS Code/DSH/SDK 安装）
-- [ ] 确认 GitHub 分支保护与 collaborator
+- [ ] 周一 10 分钟站会：确认本周验收点
+- [ ] 周五：看 `dev/integration`，挑着合 `main`（squash），打 tag
+- [ ] 检查 CI 是否全绿；坏了两小时内修
+- [ ] 更新 `docs/README.md` 的本周待办
 
-## 硬件到货后
+## 安全与验收
 
-- [ ] 评审 `core_sdk/` 安全封装（限位、限速、open_pose）
-- [ ] 陪高源第一次上电 + `check_hardware.py`，记录触觉数量
-- [ ] 看冯连鹏的关节映射表，确认与真机一致后再允许上机
-- [ ] Demo 1 验收时用 `analyze_results.py --plot` 看数据，不靠口头汇报
-
-## 持续
-
-- [ ] 每天看一次 PR 队列，按 `docs/GIT_WORKFLOW.md` 的流程合并
-- [ ] CI 稳定后在规则集里勾上 `test (3.10)` / `test (3.12)` 状态检查
-- [ ] 每周五验收并合并 PR
-- [ ] 每周更新 docs/README.md 的"本周待办"
-- [ ] 第 5 周安排陌生人复现验收（找没参与的同学按文档独立跑一遍）
-- [ ] 守住三条红线：限位不越界、限速不放大、1.50 A 不松口
+- [ ] 守住三条：限位不越界、限速不放大、**1.50 A 不松口**
+- [ ] 每周五用 `analyze_results.py --plot` 看数据，不听口头汇报
+- [ ] 1.11 前组织 2 次彩排 + 收齐视频/报告

@@ -5,7 +5,13 @@
 
 hand_type: RIGHT          # LEFT / RIGHT（本仓库实物为 RIGHT）
 hand_device_id: 1         # 工厂默认设备 ID 为 1
-can_interface: can0       # Linux SocketCAN 接口名
+# 连接方式：socketcan（can0，需先 bringup_can.sh）/ zlgcan（ZLG USB-CANFD，无需 root）
+#           usb（包装自带 Type-C 线直连，过渡方案，Ubuntu 下一般是 /dev/ttyACM0）
+connection: socketcan
+can_interface: can0       # Linux SocketCAN 接口名（connection=socketcan 时用）
+canfd_device_id: 0        # ZLG 适配器索引（connection=zlgcan 时用）
+canfd_channel_id: 0       # ZLG 通道索引：200U 双通道为 0/1，100U 恒为 0
+uart_port: /dev/ttyACM0   # connection=usb 时的串口设备（插上后用 ls /dev/ttyACM* 确认）
 can_bitrate: 1000000      # 仲裁域波特率 1 Mbps
 can_dbitrate: 5000000     # 数据域波特率 5 Mbps (CAN-FD)
 
@@ -13,4 +19,23 @@ safety:
   max_step_rad: 0.15      # 单次下发允许的最大单关节角度变化量（弧度），兜底用
   control_hz: 50.0        # 控制循环频率（Hz），move_to 的插值周期由此决定
   speed_scale: 1.0        # 速度放缩系数：1.0 = 名义速度上限；实测跟手后可适当调大
+  # 温度保护：本机空载读数就有 37-45℃，绝对阈值不可靠，故同时用"相对升温"判据
+  max_temperature_c: 70          # 绝对上限（℃）
+  max_temperature_rise_c: 15     # 相对本次动作起点最多升 15℃
   max_joint_speed_rad_s: 2.0  # 名义关节速度上限（由官方“最小开合时间 0.7s”推算，保守取整）
+  # 两条指令的最小间隔（秒）。仅在 trajectory_mode=closed_loop 时生效。
+  # 2026-12-16 实测：stream 模式（默认）在 50Hz 下稳定；closed_loop 高频时会被
+  # "读反馈往返"拖到 ~8Hz，故 closed_loop 时保留 0.12 作为保护。
+  min_command_interval: 0.12
+  # 轨迹下发方式：stream（默认，开环定频流送，实测 46Hz 可用）
+  #              closed_loop（每周期读反馈，高频下会被拖慢/停滞）
+  trajectory_mode: stream
+
+# 力/电流相关（单位 mA，O10 电流指令范围 0–1000）
+grasp:
+  max_current_ma: 600      # 单关节电流指令硬上限（本仓库安全红线，评审通过前不得调大）
+  contact_current_ma: 300  # 绝对阈值（兜底）：任一关节达到即认为碰到物体
+  contact_delta_ma: 250    # 辅助判据：电流比开始时上升 250 mA（空夹本身也会升到 ~200）
+  contact_angle_error_rad: 0.12  # 主判据：指令已走但实际角度差 ≥0.12 rad = 被挡住
+  hold_current_ma: 350     # 默认夹持电流（2026-12-16 实测：200 对厚软物体一碰就停，看不到动作）
+  feedback_every_n: 5      # 流送轨迹时每 N 个周期读一次电流（50Hz 下 = 10Hz 反馈）

@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import math
+import os
 import time
 import warnings
 from collections.abc import Callable, Sequence
@@ -41,6 +42,24 @@ else:  # pragma: no cover - 取决于环境
     _IMPORT_ERR = None
 
 
+SUPPORTED_CONNECTIONS = frozenset({"socketcan", "zlgcan", "usb"})
+
+# move_to 的停滞判定：连续这么久没有推进就认为卡住（比单纯等超时更早止损）
+STALL_TIMEOUT = 2.0
+
+# 力/电流相关默认值（毫安）。O10 的电流接口单位是 mA，合法范围 0–1000。
+DEFAULT_GRASP_MAX_CURRENT_MA = 600
+DEFAULT_CONTACT_CURRENT_MA = 300   # 绝对阈值（兜底）
+DEFAULT_CONTACT_DELTA_MA = 250     # 相对基线增量（辅助判据；空夹本身也会升到 ~200 mA）
+DEFAULT_CONTACT_ANGLE_ERROR_RAD = 0.12
+DEFAULT_MAX_TEMPERATURE_C = 70  # 电机温度绝对上限（℃，超过立即停止并报错）
+DEFAULT_MAX_TEMPERATURE_RISE_C = 15  # 相对升温上限：本机空载读数 37–45℃，绝对值不可靠  # 位置误差判据：指令走了但实际跟不上 = 被挡住
+DEFAULT_HOLD_CURRENT_MA = 200
+STALL_PROGRESS_EPS = 0.02   # 视为"有推进"的最小弧度改善
+STALL_MIN_REMAINING = 0.08  # 残差小于这个值时不判卡住（收尾阶段）
+
+
+
 class SafetyError(RuntimeError):
     """安全层拒绝执行：继续下发会有撞限位/超速风险。"""
 
@@ -63,6 +82,21 @@ class SafeOmniHand:
         control_hz: float = 50.0,
         speed_scale: float = 1.0,
         max_joint_speed_rad_s: float = DEFAULT_MAX_JOINT_SPEED,
+        connection: str = "socketcan",
+        canfd_device_id: int = 0,
+        canfd_channel_id: int = 0,
+        uart_port: str = "/dev/ttyACM0",
+        min_command_interval: float = 0.0,
+        trajectory_mode: str = "stream",
+        grasp_max_current_ma: int = DEFAULT_GRASP_MAX_CURRENT_MA,
+        contact_current_ma: int = DEFAULT_CONTACT_CURRENT_MA,
+        contact_delta_ma: int = DEFAULT_CONTACT_DELTA_MA,
+        contact_angle_error_rad: float = DEFAULT_CONTACT_ANGLE_ERROR_RAD,
+        max_temperature_c: int = DEFAULT_MAX_TEMPERATURE_C,
+        max_temperature_rise_c: int = DEFAULT_MAX_TEMPERATURE_RISE_C,
+        hold_current_ma: int = DEFAULT_HOLD_CURRENT_MA,
+        feedback_every_n: int = 5,
+        solver: object | None = None,
         hand: object | None = None,
         sleep: Callable[[float], None] | None = None,
     ) -> None:
@@ -84,6 +118,49 @@ class SafeOmniHand:
 
         self.hand_device_id = int(hand_device_id)
         self.can_interface = str(can_interface)
+        self.connection = str(connection).strip().lower()
+        if self.connection not in SUPPORTED_CONNECTIONS:
+            raise ValueError(
+                f"connection 仅支持 {sorted(SUPPORTED_CONNECTIONS)}，收到 {connection!r}"
+            )
+        self.canfd_device_id = int(canfd_device_id)
+        self.canfd_channel_id = int(canfd_channel_id)
+        self.uart_port = str(uart_port)
+        # 两条指令之间的最小间隔（s）。USB 串口实测高频下发会丢指令（约 2/3 被丢弃），
+        # 因此过渡期用 0.12s；CAN-FD 链路可设为 0 或 0.02。
+        self.min_command_interval = float(min_command_interval)
+        # 轨迹下发方式（2026-12-16 真机实测结论）：
+        #   stream      —— 一次读起点，按 control_hz 开环流送插值轨迹（默认，实测 46Hz 可用，
+        #                  0.94 rad 用 0.25s 走完，末端误差 0.02 rad）
+        #   closed_loop —— 每周期读反馈再下发（旧实现；高频下会因读回往返被拖慢甚至停滞）
+        if trajectory_mode not in ("stream", "closed_loop"):
+            raise ValueError(f"trajectory_mode 只能是 stream / closed_loop，收到 {trajectory_mode!r}")
+        self.trajectory_mode = trajectory_mode
+        # 电流/力相关（单位 mA；0–1000，硬上限 1000）
+        self.grasp_max_current_ma = int(grasp_max_current_ma)
+        self.contact_current_ma = int(contact_current_ma)
+        self.contact_delta_ma = int(contact_delta_ma)
+        self.contact_angle_error_rad = float(contact_angle_error_rad)
+        self.max_temperature_c = int(max_temperature_c)
+        self.max_temperature_rise_c = int(max_temperature_rise_c)
+        self._temp_baseline: int | None = None
+        self.hold_current_ma = int(hold_current_ma)
+        if not 0 < self.grasp_max_current_ma <= 1000:
+            raise ValueError(f"grasp_max_current_ma 必须在 1–1000 之间，收到 {grasp_max_current_ma!r}")
+        for name, value in (
+            ("contact_current_ma", self.contact_current_ma),
+            ("contact_delta_ma", self.contact_delta_ma),
+            ("hold_current_ma", self.hold_current_ma),
+        ):
+            if not 0 <= value <= self.grasp_max_current_ma:
+                raise ValueError(
+                    f"{name} 必须在 0–{self.grasp_max_current_ma} 之间（不得大于 grasp_max_current_ma），收到 {value!r}"
+                )
+        self.feedback_every_n = max(1, int(feedback_every_n))
+        # 可注入假 solver：单元测试/CI 不需要安装官方 SDK
+        self._solver_obj: object | None = solver
+        # 最近一次动作的附加信息（是否因接触提前停止等）
+        self.last_move_info: dict[str, object] = {}
         self._sleep = sleep if sleep is not None else time.sleep
         self._initialized = False
 
@@ -93,22 +170,45 @@ class SafeOmniHand:
 
         if OmniHand2025 is None:
             raise SafetyError(
-                "未找到 omnihand Python 包，请先安装 third_party/agilink_omnihand_sdk。"
+                "未找到 omnihand Python 包，请先安装官方 SDK（见 docs/sdk_install.md）。"
             ) from _IMPORT_ERR
 
         ht = HandType.RIGHT if self.side == "RIGHT" else HandType.LEFT
-        self._hand = OmniHand2025.create_hand_socketcan(
-            hand_type=ht,
+        self._hand = self._create_hand(ht)
+
+    def _create_hand(self, hand_type):
+        """按配置选择连接方式：SocketCAN（can0）或 ZLG USB-CANFD（用户态库）。"""
+        if self.connection == "usb":
+            return OmniHand2025.create_hand_by_usb(
+                hand_type=hand_type,
+                hand_device_id=self.hand_device_id,
+                uart_port=self.uart_port,
+            )
+        if self.connection == "zlgcan":
+            return OmniHand2025.create_hand_by_zlgcan(
+                hand_type=hand_type,
+                hand_device_id=self.hand_device_id,
+                canfd_device_id=self.canfd_device_id,
+                canfd_channel_id=self.canfd_channel_id,
+            )
+        return OmniHand2025.create_hand_socketcan(
+            hand_type=hand_type,
             hand_device_id=self.hand_device_id,
             can_interface=self.can_interface,
         )
 
     # ------------------------------------------------------------------ 构造
     @classmethod
-    def from_yaml(cls, config_path: str | Path = "config/o10_config.yaml") -> SafeOmniHand:
+    def from_yaml(
+        cls,
+        config_path: str | Path = "config/o10_config.yaml",
+        *,
+        connection: str | None = None,
+    ) -> SafeOmniHand:
         with open(config_path, encoding="utf-8") as f:
             cfg = yaml.safe_load(f) or {}
         safety = cfg.get("safety", {}) or {}
+        grasp = cfg.get("grasp", {}) or {}
         return cls(
             hand_type=cfg.get("hand_type", "RIGHT"),
             hand_device_id=cfg.get("hand_device_id", 1),
@@ -119,6 +219,26 @@ class SafeOmniHand:
             max_joint_speed_rad_s=safety.get(
                 "max_joint_speed_rad_s", DEFAULT_MAX_JOINT_SPEED
             ),
+            connection=connection
+            or os.environ.get("OMNIHAND_CONNECTION")
+            or cfg.get("connection", "socketcan"),
+            canfd_device_id=cfg.get("canfd_device_id", 0),
+            canfd_channel_id=cfg.get("canfd_channel_id", 0),
+            uart_port=cfg.get("uart_port", "/dev/ttyACM0"),
+            min_command_interval=safety.get("min_command_interval", 0.0),
+            trajectory_mode=safety.get("trajectory_mode", "stream"),
+            grasp_max_current_ma=grasp.get("max_current_ma", DEFAULT_GRASP_MAX_CURRENT_MA),
+            contact_current_ma=grasp.get("contact_current_ma", DEFAULT_CONTACT_CURRENT_MA),
+            contact_delta_ma=grasp.get("contact_delta_ma", DEFAULT_CONTACT_DELTA_MA),
+            contact_angle_error_rad=grasp.get(
+                "contact_angle_error_rad", DEFAULT_CONTACT_ANGLE_ERROR_RAD
+            ),
+            max_temperature_c=safety.get("max_temperature_c", DEFAULT_MAX_TEMPERATURE_C),
+            max_temperature_rise_c=safety.get(
+                "max_temperature_rise_c", DEFAULT_MAX_TEMPERATURE_RISE_C
+            ),
+            hold_current_ma=grasp.get("hold_current_ma", DEFAULT_HOLD_CURRENT_MA),
+            feedback_every_n=grasp.get("feedback_every_n", 5),
         )
 
     # -------------------------------------------------------------- 只读接口
@@ -187,6 +307,393 @@ class SafeOmniHand:
             )
         return clamped
 
+    # ------------------------------------------------------------ 电流/力控
+    def get_currents(self) -> list[int]:
+        """读回 10 个电机的电流报告（单位 mA）。"""
+        self._require_initialized()
+        values = self._hand.get_all_current_reports()
+        currents = [int(v) for v in values] if values else []
+        if len(currents) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(
+                f"电流读回数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(currents)}。"
+            )
+        return currents
+
+    def get_temperatures(self) -> list[int]:
+        """读回 10 个电机温度（℃）。"""
+        self._require_initialized()
+        values = self._hand.get_all_temperature_reports()
+        temps = [int(v) for v in values] if values else []
+        if len(temps) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(f"温度读回数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(temps)}")
+        return temps
+
+    def get_error_flags(self) -> list[dict[str, bool]]:
+        """读回 10 个电机的错误标志（通讯异常/堵转/过流/过温等）。"""
+        self._require_initialized()
+        reports = self._hand.get_all_error_reports() or []
+        flags: list[dict[str, bool]] = []
+        for report in reports:
+            flags.append(
+                {
+                    name: bool(getattr(report, name))
+                    for name in ("commu_except", "motor_except", "over_current", "overheat", "stalled")
+                }
+            )
+        return flags
+
+    def check_temperature(self, limit_c: int | None = None, rise_limit_c: int | None = None) -> int:
+        """温度保护：绝对上限 + 相对升温上限，任一超限即抛错。返回当前最高温。
+
+        本机实测空载读数就有 37–45 ℃（疑似传感器偏置），所以只看绝对值会把正常状态当过热，
+        因此增加"相对本次动作起点上升不超过 15 ℃"的判据。
+        """
+        limit = self.max_temperature_c if limit_c is None else int(limit_c)
+        rise_limit = self.max_temperature_rise_c if rise_limit_c is None else int(rise_limit_c)
+        temps = self.get_temperatures()
+        peak = max(temps, default=0)
+        if self._temp_baseline is None:
+            self._temp_baseline = peak
+        rise = peak - self._temp_baseline
+        if peak >= limit:
+            raise SafetyError(
+                f"电机过热：最高 {peak} ℃ ≥ 绝对上限 {limit} ℃，已停止（温度：{temps}）"
+            )
+        if rise >= rise_limit:
+            raise SafetyError(
+                f"电机升温过快：{self._temp_baseline} ℃ → {peak} ℃（+{rise}℃ ≥ {rise_limit}℃），已停止"
+            )
+        return peak
+
+    def preflight(self, strict_comms: bool = False) -> dict[str, object]:
+        """动作前自检：错误标志 / 温度 / 当前角度是否在限位内。
+
+        有任何电机错误标志 → 抛 SafetyError；角度越界 → 发 SafetyWarning。
+        """
+        self._require_initialized()
+        flags = self.get_error_flags()
+        hard_keys = ("motor_except", "overheat", "over_current", "stalled")
+        hard = [
+            {"joint": index + 1, **{k: v for k, v in item.items() if v and k in hard_keys}}
+            for index, item in enumerate(flags)
+            if any(item.get(k) for k in hard_keys)
+        ]
+        if hard:
+            raise SafetyError(f"电机存在硬件错误标志，禁止动作：{hard}")
+        comms = [
+            {"joint": index + 1, "commu_except": True}
+            for index, item in enumerate(flags)
+            if item.get("commu_except")
+        ]
+        if comms:
+            message = f"存在通讯异常标志（可能是历史 CAN 抖动残留，建议断电重启清零）：{comms}"
+            if strict_comms:
+                raise SafetyError(message)
+            warnings.warn(message, SafetyWarning, stacklevel=2)
+
+        peak = self.check_temperature()
+        angles = self.get_active_angles()
+        out_of_range = [
+            (joint.name, round(value, 3), joint.lower, joint.upper)
+            for joint, value in zip(self.joints, angles, strict=True)
+            if not (joint.lower - 0.02 <= value <= joint.upper + 0.02)
+        ]
+        if out_of_range:
+            warnings.warn(
+                f"当前角度超出限位（可能标定/映射有误）：{out_of_range}", SafetyWarning, stacklevel=2
+            )
+        currents = self.get_currents()
+        return {
+            "temperatures": self.get_temperatures(),
+            "peak_temperature_c": peak,
+            "angles": angles,
+            "currents": currents,
+            "out_of_range": out_of_range,
+        }
+
+    def _solver(self) -> object:
+        """懒加载官方 Solver（角度 <-> 电机编码换算），无设备依赖。"""
+        if self._solver_obj is None:
+            from omnihand import OmniHand2025Solver
+
+            self._solver_obj = OmniHand2025Solver(self.side == "LEFT")
+        return self._solver_obj
+
+    def angles_to_encoders(self, angles: Sequence[float]) -> list[int]:
+        """主动关节角（rad）→ 电机原始编码值（0–4096）。"""
+        # 必须传纯 Python float：SDK 的 nanobind 绑定收到 numpy 标量会静默返回空向量
+        converted = self._solver().active_joint_pos_to_actuator_input([float(v) for v in angles])
+        encoders = [int(round(v)) for v in (converted or [])]
+        if len(encoders) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(
+                f"角度换算失败：期望 {self.NUM_ACTIVE_JOINTS} 个编码值，得到 {len(encoders)}；"
+                f"输入={[round(float(v), 4) for v in angles]}"
+            )
+        return encoders
+
+    def encoders_to_angles(self, encoders: Sequence[int]) -> list[float]:
+        """电机原始编码值（0–4096）→ 主动关节角（rad）。"""
+        converted = self._solver().actuator_input_to_active_joint_pos([int(v) for v in encoders])
+        angles = [float(v) for v in (converted or [])]
+        if len(angles) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(f"编码值换算失败：期望 {self.NUM_ACTIVE_JOINTS} 个角度，得到 {len(angles)}")
+        return angles
+
+    def settle(self, seconds: float) -> list[float]:
+        """保持当前姿态若干秒（10 Hz 重复下发，避免通信沉默超时）。"""
+        self._require_initialized()
+        deadline = time.monotonic() + float(seconds)
+        angles = self.get_active_angles()
+        while time.monotonic() < deadline:
+            self._hand.set_all_active_joint_angles(list(angles))
+            self._sleep(0.1)
+        return angles
+
+    def release(self) -> list[float]:
+        """退出混控/回到纯位置控制：把当前角度重新作为位置指令下发一次。
+
+        O10 不支持 ``set_control_mode``，实测"再发一帧位置指令"即可让电机回到位置模式，
+        之后继续用 ``move_to`` 正常控制。
+        """
+        self._require_initialized()
+        angles = self.get_active_angles()
+        self._hand.set_all_active_joint_angles(list(angles))
+        return angles
+
+    def clamp_currents(self, currents: Sequence[int] | int) -> list[int]:
+        """把电流指令裁剪到 0–grasp_max_current_ma，并广播成 10 个值。"""
+        if isinstance(currents, int):
+            values = [currents] * self.NUM_ACTIVE_JOINTS
+        else:
+            values = [int(v) for v in currents]
+            if len(values) != self.NUM_ACTIVE_JOINTS:
+                raise ValueError(
+                    f"电流数组必须包含 {self.NUM_ACTIVE_JOINTS} 个值，收到 {len(values)}"
+                )
+        clamped: list[int] = []
+        for value in values:
+            if value < 0:
+                clamped.append(0)
+            elif value > self.grasp_max_current_ma:
+                warnings.warn(
+                    f"电流指令 {value} mA 超过上限 {self.grasp_max_current_ma} mA，已裁剪",
+                    SafetyWarning,
+                    stacklevel=2,
+                )
+                clamped.append(self.grasp_max_current_ma)
+            else:
+                clamped.append(value)
+        return clamped
+
+    def hold_with_current(
+        self,
+        currents: Sequence[int] | int,
+        angles: Sequence[float] | None = None,
+    ) -> dict[str, object]:
+        """力位混合保持：位置取 ``angles``（默认当前角度），电流上限取 ``currents``。
+
+        走官方 ``mix_control_by_pt``（位置 + 电流）。注意 O10 **不允许**把电流阈值控制
+        与混控同时使用，本仓库全程只用混控。
+        """
+        self._require_initialized()
+        pose = self.get_active_angles() if angles is None else self._validate_target(angles)
+        torques = self.clamp_currents(currents)
+        positions = self.angles_to_encoders(pose)
+        result = self._hand.mix_control_by_pt(positions, torques)
+        return {"angles": list(pose), "currents": torques, "result": result}
+
+    def close_until_contact(
+        self,
+        target_angles: Sequence[float],
+        speed_scale: float | None = None,
+        contact_current_ma: int | None = None,
+        contact_delta_ma: int | None = None,
+        contact_angle_error_rad: float | None = None,
+        hold_current_ma: int | None = None,
+        timeout_s: float | None = None,
+    ) -> dict[str, object]:
+        """闭合到"碰到物体"为止，然后切力位混合保持。
+
+        每 ``feedback_every_n`` 个周期读一次电流，任一关节电流 ≥ ``contact_current_ma``
+        即判定接触，立刻停止闭合并转入 ``hold_with_current``。
+        """
+        threshold = self.contact_current_ma if contact_current_ma is None else int(contact_current_ma)
+        delta = self.contact_delta_ma if contact_delta_ma is None else int(contact_delta_ma)
+        angle_error = (
+            self.contact_angle_error_rad
+            if contact_angle_error_rad is None
+            else float(contact_angle_error_rad)
+        )
+        hold = self.hold_current_ma if hold_current_ma is None else int(hold_current_ma)
+        if threshold > self.grasp_max_current_ma:
+            raise ValueError(
+                f"contact_current_ma={threshold} 不得大于 grasp_max_current_ma={self.grasp_max_current_ma}"
+            )
+
+        self.move_to(
+            target_angles,
+            speed_scale=speed_scale,
+            timeout_s=timeout_s,
+            stop_on_current_ma=threshold,
+            stop_on_current_delta_ma=delta,
+            stop_on_angle_error_rad=angle_error,
+        )
+        info = dict(self.last_move_info)
+        angles = self.get_active_angles()
+        held = self.hold_with_current(hold, angles=angles)
+        info.update(
+            {
+                "contacted": bool(info.get("stopped_early")),
+                "hold_current_ma": hold,
+                "angles": angles,
+                "currents_after": self.get_currents(),
+                "hold": held,
+            }
+        )
+        return info
+
+    def squeeze_to_current(
+        self,
+        target_angles: Sequence[float],
+        current_ma: int | None = None,
+        speed_scale: float | None = None,
+        squeeze_extra_rad: float = 0.10,
+        hold_s: float = 0.0,
+        back_off_rad: float = 0.03,
+        timeout_s: float | None = None,
+        feedback_every_n: int | None = None,
+    ) -> dict[str, object]:
+        """按"电流限力"挤压到目标姿态，**适合海绵/纸杯/手套这类软、易变形物体**。
+
+        实现方式（2026-12-16 真机实测结论）：**不用混控**——官方
+        ``mix_control_by_pt`` 在本机固件上不驱动电机（连发 10 帧 ticks 不变），
+        因此改为「位置流送 + 电流监控 + 到限回退」：
+
+        1. 朝 ``target + squeeze_extra_rad``（限位内）流送位置；
+        2. 每 ``feedback_every_n`` 个周期读一次电流；
+        3. 峰值达到电流上限 → 立即停，并**回退 back_off_rad**（避免持续压紧）；
+        4. 也可以因为位置误差过大（硬物挡住）而停。
+
+        返回 dict：angles / currents / peak_ma / contacted / reason。
+        """
+        target = self._validate_target(target_angles)
+        cap_value = self.hold_current_ma if current_ma is None else int(current_ma)
+        cap = self.clamp_currents(cap_value)
+        limit = max(cap)
+        scale = self.speed_scale if speed_scale is None else float(speed_scale)
+        if not math.isfinite(scale) or scale <= 0:
+            raise ValueError(f"speed_scale 必须为正数，收到 {speed_scale!r}")
+
+        start = self.get_active_angles()
+        deep = [joint.clamp(value + squeeze_extra_rad) for value, joint in zip(target, self.joints, strict=True)]
+
+        distance = max((abs(d - s0) for s0, d in zip(start, deep, strict=True)), default=0.0)
+        if distance <= 1e-6:
+            return {
+                "angles": list(start),
+                "currents": self.get_currents(),
+                "peak_ma": 0,
+                "contacted": False,
+                "reason": "already",
+            }
+
+        speed = self.max_joint_speed_rad_s * scale
+        duration = distance / speed
+        every_n = max(1, int(feedback_every_n if feedback_every_n is not None else self.feedback_every_n))
+        interval = 1.0 / self.control_hz
+        n = max(2, math.ceil(duration * self.control_hz))
+        budget = timeout_s if timeout_s is not None else duration * 3.0 + 3.0
+
+        self._temp_baseline = max(self.get_temperatures(), default=0)
+        self.last_move_info = {
+            "mode": "squeeze",
+            "stopped_early": False,
+            "reason": "completed",
+            "cap_ma": limit,
+            "currents": None,
+        }
+        started = time.monotonic()
+        peak_overall = 0
+        for i in range(1, n + 1):
+            ratio = i / n
+            point = [
+                self.joints[index].clamp(s0 + (d - s0) * ratio)
+                for index, (s0, d) in enumerate(zip(start, deep, strict=True))
+            ]
+            self._hand.set_all_active_joint_angles(point)
+            self.last_move_info["cycles"] = i
+            self._sleep(interval)
+            if i % every_n == 0:
+                currents = self.get_currents()
+                peak = max(currents, default=0)
+                peak_overall = max(peak_overall, peak)
+                self.last_move_info["currents"] = currents
+                actual = self.get_active_angles()
+                angle_error = max((abs(c - a) for c, a in zip(point, actual, strict=True)), default=0.0)
+                self.last_move_info["angle_error"] = round(angle_error, 4)
+                if peak >= limit:
+                    self.last_move_info.update(
+                        {"stopped_early": True, "reason": f"电流到限：{peak} mA ≥ {limit} mA"}
+                    )
+                    break
+                if angle_error >= self.contact_angle_error_rad:
+                    self.last_move_info.update(
+                        {
+                            "stopped_early": True,
+                            "reason": f"硬物阻挡：位置误差 {angle_error:.3f} rad",
+                        }
+                    )
+                    break
+            if time.monotonic() - started > budget:
+                raise SafetyError(f"squeeze_to_current 超时（预算 {budget:.1f}s）")
+
+        # 先把挤压阶段的信息存下来：后面的回退 move_to 会覆盖 last_move_info
+        squeeze_info = dict(self.last_move_info)
+        angles = self.get_active_angles()
+        squeeze_info["angles_at_stop"] = [round(float(v), 4) for v in angles]
+        if squeeze_info["stopped_early"] and back_off_rad > 0:
+            # 每个关节沿"回起点"方向退 back_off_rad（不超过它自己走过的距离）
+            relaxed = []
+            for index, (a, s0) in enumerate(zip(angles, start, strict=True)):
+                room = s0 - a
+                step = min(abs(room), back_off_rad)
+                relaxed.append(self.joints[index].clamp(a + math.copysign(step, room) if room else a))
+            self.move_to(relaxed, speed_scale=max(scale, 0.5))
+            angles = self.get_active_angles()
+
+        # 力收敛：位置模式夹硬物时，电流对位置极其敏感，用几次微调把电流调进 [60%, 100%] 区间
+        for _ in range(4):
+            if not squeeze_info.get("stopped_early"):
+                break
+            peak = max(self.get_currents(), default=0)
+            if 0.6 * limit <= peak <= limit:
+                break
+            delta = 0.012 if peak < 0.6 * limit else -0.012
+            angles = [
+                self.joints[index].clamp(a - delta if a > 0.05 else a)
+                for index, a in enumerate(self.get_active_angles())
+            ]
+            self.move_to(angles, speed_scale=0.4)
+            angles = self.get_active_angles()
+
+        if hold_s > 0:
+            deadline = time.monotonic() + hold_s
+            while time.monotonic() < deadline:
+                self._hand.set_all_active_joint_angles(list(angles))
+                self._sleep(0.1)
+
+        currents = self.get_currents()
+        self.last_move_info = squeeze_info
+        return {
+            "angles": angles,
+            "currents": currents,
+            "peak_ma": max(peak_overall, max(currents, default=0)),
+            "contacted": bool(squeeze_info["stopped_early"]),
+            "reason": str(squeeze_info["reason"]),
+            "angles_at_stop": squeeze_info.get("angles_at_stop"),
+            "cap_ma": limit,
+        }
+
     def set_active_angles_safe(self, target_angles: Sequence[float]) -> list[float]:
         """按限位 + 单步限幅修正后下发一次目标角（单位：弧度）。"""
         self._require_initialized()
@@ -219,13 +726,176 @@ class SafeOmniHand:
         target_angles: Sequence[float],
         speed_scale: float | None = None,
         timeout_s: float | None = None,
+        mode: str | None = None,
+        stop_on_current_ma: int | None = None,
+        stop_on_current_delta_ma: int | None = None,
+        stop_on_angle_error_rad: float | None = None,
+        back_off_rad: float = 0.05,
+        feedback_every_n: int | None = None,
     ) -> list[float]:
-        """闭环限速移动到目标角：每周期增量 ≤ 名义速度 × 周期，且 ≤ max_step_rad。
+        """限速移动到目标角（默认走轨迹流送，见 ``trajectory_mode``）。
 
-        与“一次性插值下发”相比，闭环版本以读回角度为准，真机滞后时会自动慢下来，
-        不会把目标越甩越远。``speed_scale`` 用于在实测确认后整体放缩速度（默认取配置值）。
-        每周期增量 = min(max_joint_speed_rad_s × speed_scale × dt, max_step_rad)。
+        stream 模式：读一次起点 → 按 ``control_hz`` 定频下发插值轨迹 → 末端读回校验。
+        真机实测（2026-12-16，CAN-FD）：46 Hz 稳定，0.94 rad 用 0.25 s 走完，末端误差 0.02 rad。
+
+        closed_loop 模式：每周期读反馈再下发，滞后时会自动减速，但高频下会被读回往返拖慢。
         """
+        self._require_initialized()
+        chosen = self.trajectory_mode if mode is None else str(mode)
+        if chosen not in ("stream", "closed_loop"):
+            raise ValueError(f"mode 只能是 stream / closed_loop，收到 {mode!r}")
+        if chosen == "stream":
+            return self._move_to_stream(
+                target_angles,
+                speed_scale,
+                timeout_s,
+                stop_on_current_ma=stop_on_current_ma,
+                stop_on_current_delta_ma=stop_on_current_delta_ma,
+                stop_on_angle_error_rad=stop_on_angle_error_rad,
+                back_off_rad=back_off_rad,
+                feedback_every_n=feedback_every_n,
+            )
+        return self._move_to_closed_loop(target_angles, speed_scale, timeout_s)
+
+    def _move_to_stream(
+        self,
+        target_angles: Sequence[float],
+        speed_scale: float | None,
+        timeout_s: float | None,
+        *,
+        stop_on_current_ma: int | None = None,
+        stop_on_current_delta_ma: int | None = None,
+        stop_on_angle_error_rad: float | None = None,
+        back_off_rad: float = 0.05,
+        feedback_every_n: int | None = None,
+    ) -> list[float]:
+        """开环流送插值轨迹：定频下发，逐点过限位，末端读回校验。"""
+        target = self._validate_target(target_angles)
+        scale = self.speed_scale if speed_scale is None else float(speed_scale)
+        if not math.isfinite(scale) or scale <= 0:
+            raise ValueError(f"speed_scale 必须为正数，收到 {speed_scale!r}")
+
+        start = self.get_active_angles()
+        if len(start) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(
+                f"读回主动关节数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(start)}。"
+            )
+
+        speed = self.max_joint_speed_rad_s * scale
+        distance = max((abs(t - s) for s, t in zip(start, target, strict=True)), default=0.0)
+        if distance <= 1e-6:
+            return list(start)
+
+        # smoothstep 缓动（3x²-2x³）：起步/收尾慢、中间快。峰值速度是平均的 1.5 倍，
+        # 因此时长按 1.5 倍放大，保证**峰值速度 = 名义上限**，单步仍 ≤ speed×dt。
+        easing = True
+        duration = distance * (1.5 if easing else 1.0) / speed
+        min_n = math.ceil(distance / self.max_step_rad * (1.6 if easing else 1.0))
+        n = max(2, min_n, math.ceil(duration * self.control_hz))
+        interval = duration / n if duration > 0 else 1.0 / self.control_hz
+        budget = timeout_s if timeout_s is not None else duration * 3.0 + 2.0
+
+        every_n = max(1, int(feedback_every_n if feedback_every_n is not None else self.feedback_every_n))
+        watch = (
+            stop_on_current_ma is not None
+            or stop_on_current_delta_ma is not None
+            or stop_on_angle_error_rad is not None
+        )
+        baseline = self.get_currents() if watch else None
+        self.last_move_info = {
+            "mode": "stream",
+            "stopped_early": False,
+            "reason": "completed",
+            "cycles": 0,
+            "baseline_currents": baseline,
+            "currents": baseline,
+        }
+
+        self._temp_baseline = max(self.get_temperatures(), default=0)
+        started = time.monotonic()
+        last_command: list[float] = []
+        for i in range(1, n + 1):
+            raw_ratio = i / n
+            ratio = raw_ratio * raw_ratio * (3.0 - 2.0 * raw_ratio) if easing else raw_ratio
+            point = []
+            for index, (s, t) in enumerate(zip(start, target, strict=True)):
+                value = s + (t - s) * ratio
+                clamp = self.joints[index].clamp(value)
+                point.append(clamp)
+            self._hand.set_all_active_joint_angles(point)
+            last_command = point
+            self.last_move_info["cycles"] = i
+            self._sleep(interval)
+
+            # 中途轻量反馈：每 every_n 个周期读一次电流，用于接触检测/提前停止
+            if i % every_n == 0:
+                self.check_temperature()  # 过热立即中止
+            if watch and i % every_n == 0:
+                currents = self.get_currents()
+                self.last_move_info["currents"] = currents
+                peak = max(currents, default=0)
+                delta = max(
+                    (c - b for c, b in zip(currents, baseline or [0] * len(currents), strict=True)),
+                    default=0,
+                )
+                self.last_move_info["current_delta"] = delta
+                actual = self.get_active_angles()
+                angle_error = max(
+                    (abs(c - a) for c, a in zip(point, actual, strict=True)), default=0.0
+                )
+                self.last_move_info["angle_error"] = round(angle_error, 4)
+                hit_abs = stop_on_current_ma is not None and peak >= stop_on_current_ma
+                hit_delta = stop_on_current_delta_ma is not None and delta >= stop_on_current_delta_ma
+                hit_angle = stop_on_angle_error_rad is not None and angle_error >= stop_on_angle_error_rad
+                if hit_abs or hit_delta or hit_angle:
+                    if hit_angle:
+                        reason = f"contact: 位置误差 {angle_error:.3f} rad ≥ {stop_on_angle_error_rad} rad"
+                    elif hit_delta:
+                        reason = f"contact: 电流增量 +{delta} mA ≥ {stop_on_current_delta_ma} mA"
+                    else:
+                        reason = f"contact: 电流 {peak} mA ≥ {stop_on_current_ma} mA"
+                    self.last_move_info.update({"stopped_early": True, "reason": reason})
+                    # 关键安全动作：停在"顶住"的位置会持续大电流，必须回退一点卸力
+                    if back_off_rad > 0:
+                        actual = self.get_active_angles()
+                        relaxed = []
+                        for index, (a, s0) in enumerate(zip(actual, start, strict=True)):
+                            room = s0 - a
+                            step = min(abs(room), back_off_rad)
+                            relaxed.append(
+                                self.joints[index].clamp(a + math.copysign(step, room) if room else a)
+                            )
+                        self._move_to_stream(relaxed, 0.5, None, feedback_every_n=every_n)
+                        self.last_move_info.update(
+                            {"stopped_early": True, "reason": reason, "backed_off_rad": back_off_rad}
+                        )
+                    return last_command
+
+            if time.monotonic() - started > budget:
+                raise SafetyError(
+                    f"move_to(stream) 超时（预算 {budget:.1f}s）：轨迹没能在预期时间内下发完。"
+                )
+
+        # 末端校验：给伺服一点时间跟到位，再读一次
+        self._sleep(max(0.15, interval * 2))
+        final = self.get_active_angles()
+        error = max((abs(f - t) for f, t in zip(final, target, strict=True)), default=0.0)
+        if error > max(0.10, 2 * self.max_step_rad):
+            warnings.warn(
+                f"move_to(stream) 末端误差偏大：{error:.3f} rad，可能被阻挡或负载过重。"
+                f"读回 {[round(x, 3) for x in final]}",
+                SafetyWarning,
+                stacklevel=2,
+            )
+        return last_command
+
+    def _move_to_closed_loop(
+        self,
+        target_angles: Sequence[float],
+        speed_scale: float | None = None,
+        timeout_s: float | None = None,
+    ) -> list[float]:
+        """闭环限速移动：每周期增量 ≤ 名义速度 × 周期，且 ≤ max_step_rad。"""
         self._require_initialized()
         target = self._validate_target(target_angles)
 
@@ -234,7 +904,10 @@ class SafeOmniHand:
             raise ValueError(f"speed_scale 必须为正数，收到 {speed_scale!r}")
 
         dt = 1.0 / self.control_hz
-        per_cycle = self.max_joint_speed_rad_s * scale * dt
+        # 指令间隔取"控制周期"与"设备最小接受间隔"的较大者；每周期步长按实际间隔换算，
+        # 这样限速仍然是 speed_scale × 名义速度，不会因为降频而变慢。
+        interval = max(dt, self.min_command_interval)
+        per_cycle = self.max_joint_speed_rad_s * scale * interval
         step_limits = [min(per_cycle, self.max_step_rad)] * self.NUM_ACTIVE_JOINTS
 
         start = self.get_active_angles()
@@ -242,10 +915,15 @@ class SafeOmniHand:
             (abs(tgt - cur) / limit for cur, tgt, limit in zip(start, target, step_limits, strict=True)),
             default=0.0,
         )
-        budget = timeout_s if timeout_s is not None else planned_cycles * dt + 5.0
-        deadline = time.monotonic() + budget
+        # 预算按"指令周期 × 余量"给：真机伺服有跟随滞后，按标称 dt 算会偏紧
+        # （首次 USB 直连实测：39 个指令周期实际用了 6 s+）。
+        budget = timeout_s if timeout_s is not None else planned_cycles * interval * 5.0 + 5.0
+        started = time.monotonic()
+        deadline = started + budget
 
         commands: list[float] = []
+        best_remaining = float("inf")
+        last_progress = started
         while True:
             current = self.get_active_angles()
             if len(current) != self.NUM_ACTIVE_JOINTS:
@@ -255,6 +933,7 @@ class SafeOmniHand:
 
             commands = []
             reached = True
+            remaining = 0.0
             for cur, tgt, limit in zip(current, target, step_limits, strict=True):
                 diff = tgt - cur
                 if abs(diff) <= limit:
@@ -262,14 +941,29 @@ class SafeOmniHand:
                 else:
                     commands.append(cur + math.copysign(limit, diff))
                     reached = False
+                    remaining = max(remaining, abs(diff))  # 用弧度而不是"周期数"，便于设绝对阈值
 
             self._hand.set_all_active_joint_angles(commands)
+            self._sleep(interval)
+            now = time.monotonic()
             if reached:
                 return commands
 
-            if time.monotonic() > deadline:
+            # 进度跟踪：只有"还有明显距离"且连续 2 s 没有推进才算卡住。
+            # 收尾阶段（残差 < STALL_MIN_REMAINING）本来就不会有大推进，不能误判。
+            if remaining < best_remaining - STALL_PROGRESS_EPS:
+                best_remaining = remaining
+                last_progress = now
+            elif remaining > STALL_MIN_REMAINING and now - last_progress > STALL_TIMEOUT:
                 raise SafetyError(
-                    f"move_to 超时（{budget:.1f}s）：关节没有按预期跟随，请检查供电、CAN 与是否被卡住。"
+                    f"move_to 停滞（{STALL_TIMEOUT:.0f}s 无推进）：关节可能被卡住或未按指令跟随，"
+                    "请立即检查手周围是否有阻挡，并断电排查。"
+                )
+
+            if now > deadline:
+                raise SafetyError(
+                    f"move_to 超时（{budget:.1f}s，已执行 {now - started:.1f}s）："
+                    "关节没有在预期时间内到位，请检查供电、连接与是否被卡住。"
                 )
             self._sleep(dt)
 

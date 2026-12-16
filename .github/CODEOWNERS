@@ -1,0 +1,15 @@
+# 默认负责人
+*                       @OUZHENREN
+
+# 安全层与配置：只有负责人能改
+/core_sdk/              @OUZHENREN
+/config/                @OUZHENREN
+
+# 分工（把下面两个用户名换成两位师弟的 GitHub 账号）
+/demos/demo1_grasp/     @OUZHENREN
+/sim/                   @OUZHENREN
+/demos/demo2_vision_grasp/ @OUZHENREN
+
+# 文档与流水线
+/docs/                  @OUZHENREN
+/.github/               @OUZHENREN

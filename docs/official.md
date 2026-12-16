@@ -9,15 +9,26 @@
 | 产品参数页（中英） | https://agibot.com/products/OmniHand_O10 | 两型号参数对比：标准版 vs 触觉版、开合时间 0.7 s、24 V / 峰值 3.5 A |
 | 产品手册 / 下载中心 | https://agibot.com/DOCS/manuals | 使用说明书、规格书 PDF |
 | 中文官网 | https://www.agibot.com.cn/ | 中文资料入口 |
+| 官方文档中心（OS 下载） | https://www.agibot.com/DOCS/OS/omnihand | 固件/软件/手册下载入口 |
+| AGILINK 产品页（O10） | https://www.agilink-ai.com/OmniHand/14.html | 产品规格与资料 |
+| AGILINK 灵巧手系列 | https://www.agilink-ai.com/omni-hand3.html | 系列对比 |
 
 **型号区别（重要）**：官方同时销售 **OmniHand 2025（标准版，无触觉）** 和 **OmniHand 2025 w/Tactile（400+ 触觉点，0~20 N）**。
-本仓库实物为**右手标准版**，SDK 文档默认按触觉版写，看到"O10 配备 1D 触觉传感器"不要慌——用 `scripts/check_hardware.py` 实测数量（标准版应为 0）。
+本仓库实物为 **右手标准版（无触觉）**——**已用按压测试确认**（见下）。
+
+> ⚠️ **重要坑（2026-12-16 实测）**：`get_num_of_tactile_sensors()` **不能用来判断型号**。
+> 官方《OmniHand 灵巧手产品使用说明书》4.3 节的通信协议里，触觉传感器是**固定定义 1–7 路**
+> （拇指/食指/中指/无名指/小指/手心/手背），所以**标准版固件同样会返回 7 路**
+> （点数 16/18/18/18/18/78/102），但**数据恒为 0、序列号查询全部超时**。
+>
+> 判断有没有真触觉只有一个办法：**按压指尖后读数据**，数值仍全 0 就是没有传感器。
+> 另外 USB 直连时该接口超时返回 0，CAN-FD 下返回 7——**两条路径行为不一致，都不可信**。
 
 ## 2. 官方代码仓库
 
 | 仓库 | 链接 | 说明 |
 | :--- | :--- | :--- |
-| SDK（C++ / Python / ROS 2） | https://github.com/AgibotTech/agilink_omnihand_sdk | 由 `scripts/setup_env.sh` 拉到 `third_party/`，不入库 |
+| SDK（C++ / Python / ROS 2） | https://github.com/AgibotTech/agilink_omnihand_sdk | **安装见 [sdk_install.md](sdk_install.md)**；用 Release 压缩包（76 MB），不要 clone 整仓（2 GB） |
 | 机器人描述（URDF / MJCF / STL） | https://github.com/AgibotTech/agilink_omnihand_description | **已整包入库**到 `assets/omnihand_description/` |
 | 上位机工具箱（GUI） | https://github.com/AgibotTech/agilink_omnihand_toolbox | 快速验证、看曲线、手势测试，适合排查问题 |
 

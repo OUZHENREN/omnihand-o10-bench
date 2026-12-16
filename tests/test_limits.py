@@ -91,3 +91,9 @@ def test_clamp_to_limits_passes_through_in_range_values():
 def test_clamp_rejects_wrong_length():
     with pytest.raises(ValueError):
         clamp_to_limits([0.0] * 9, RIGHT_JOINTS)
+
+
+def test_supported_connections():
+    from core_sdk.safety_guard import SUPPORTED_CONNECTIONS
+
+    assert SUPPORTED_CONNECTIONS == frozenset({"socketcan", "zlgcan", "usb"})

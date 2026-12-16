@@ -2,6 +2,17 @@
 
 > 更新：**2026-12-11**。当前原则：**只推进 Demo 1**，其余暂缓；真机未到货，节奏只定大概。
 
+## 0.1 固定演示动作（可重复播放，交给师弟直接用）
+
+| 演示 | 命令 | 说明 |
+| :--- | :--- | :--- |
+| 张五指 | `sudo .venv/bin/python scripts/open_pose.py --yes` | 复位动作，演示开始/结束用 |
+| **① 快速闭合/张开** | `sudo .venv/bin/python demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 5 --speed 1.0` | 握拳 ↔ 张开，展示响应速度 |
+| **② 食指+拇指捏合** | `sudo .venv/bin/python demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 3 --speed 0.5` | 食指与拇指捏合，**其余三指保持张开**（🤌） |
+| 多形态抓取 | `sudo .venv/bin/python demos/demo1_grasp/grasp_demo.py --object 海绵块 --yes` | Demo 1 主流程 |
+
+演示前先跑：`./scripts/pre_demo_check.sh`（只读预检）。必读：[safety_audit.md](safety_audit.md)。
+
 ## 0. 当前状态
 
 | Demo | 状态 | 说明 |
@@ -39,7 +50,9 @@
 1. **道具与工位**：底座固定、物体摆放标记、推拉力计就位。
 2. **姿态库**：`demos/demo1_grasp/poses.py` 已给起始值，真机上微调并记录。
 3. **位置控制粗抓**：`grasp_demo.py` 走 张开→预抓握→闭合，读电流/角度差判断是否接触。
-4. **力位混合**（可选）：按物体刚度调夹持力；O10 支持位置+电流混合，注意**不要同时混用 current threshold control 与 MixControl**。
+4. **力位混合**：已实现 `close_until_contact`（碰到即停）+ `hold_with_current`（恒流保持），
+   见 [grasp_control.md](grasp_control.md)。用 `scripts/calibrate_grasp.py` 标定每个物体的电流窗口；
+   注意**不要同时混用 current threshold control 与 MixControl**。
 5. **抗扰动**：50 N 推拉力计 PEAK 模式缓慢拉拔，记录峰值。
 6. **记录与汇总**：每次抓取写 CSV；`analyze_results.py` 一键出成功率和柱状图。
 
@@ -99,3 +112,22 @@
 - 周三看一次 `git log` 和工作日志，发现"只写文档不动代码"及时纠偏。
 - 周五验收：按验收标准逐条过，不过就写进下周待办。
 - 守住三条：**限位不越界、限速不放大、1.50 A 不松口**。
+
+---
+
+## 7. 分工与排期（2026-12-17 → 2027-01-11）
+
+**真机时段固定**：高源 09:00–13:00；冯连鹏 14:00–18:00（其余时间做仿真，不需要真机）。
+
+| 周 | 高源（真机） | 冯连鹏（仿真/真机验证） | 负责人 |
+| :--- | :--- | :--- | :--- |
+| W1 12.17–12.21 | 复现全部动作（自检/两个固定演示/力控）；底座 CAD 出图打印 | WSL 仿真环境 + 关节映射表核对 + Demo 3 场景搭建 | 环境收尾、仓库基建、文档、CI |
+| W2 12.22–12.28 | Demo 1 姿态标定 + 4 类物体各 10 次（≥90%） | Demo 3 仿真：转 ≥30° | Demo 2 相机标定 + AprilTag 检测 |
+| W3 12.29–01.04 | Demo 2 真机串联（≥8/10）；Demo 1 抗扰动数据 | Demo 3 仿真 ≥90° + sim2real 参数 | 评审 integration、演示脚本 |
+| W4 01.05–01.11 | Demo 3 真机位置级演示；全流程彩排 | 真机验证 + 仿真章节 | 合 main、验收报告、视频 |
+
+**Demo 3 验收降级**：仿真能稳定转 ≥90° 即算达标；真机演示 1 次为加分项。
+
+**节奏**：周一 10 分钟站会；周五验收 + 合并；每周留半天缓冲；**1.1 不排任务**。
+
+**新同学先看**：[handover.md](handover.md) → [faq.md](faq.md)。

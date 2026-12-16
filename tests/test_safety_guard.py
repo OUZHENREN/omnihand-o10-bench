@@ -116,8 +116,253 @@ def test_move_to_times_out_when_joint_never_moves():
             self.commands.append(list(angles))
 
     stuck = StuckHand()
-    hand = SafeOmniHand(hand=stuck, sleep=lambda _s: None, control_hz=100.0)
+    hand = SafeOmniHand(hand=stuck, sleep=lambda _s: None, control_hz=100.0, trajectory_mode="closed_loop")
     hand.init()
 
     with pytest.raises(SafetyError, match="超时"):
         hand.move_to([0.5] + [0.0] * 9, timeout_s=0.05)
+
+
+def test_invalid_connection_is_rejected():
+    with pytest.raises(ValueError, match="connection"):
+        SafeOmniHand(hand_type="RIGHT", hand=object(), connection="rs485")
+
+
+def test_zlgcan_connection_calls_zlg_factory(monkeypatch):
+    calls = {}
+
+    class FakeSDK:
+        @staticmethod
+        def create_hand_by_zlgcan(**kwargs):
+            calls.update(kwargs)
+            return "zlg-hand"
+
+    import core_sdk.safety_guard as sg
+
+    monkeypatch.setattr(sg, "OmniHand2025", FakeSDK)
+    monkeypatch.setattr(sg, "HandType", type("HT", (), {"RIGHT": "R", "LEFT": "L"}))
+
+    hand = SafeOmniHand(
+        hand_type="RIGHT", connection="zlgcan", canfd_device_id=1, canfd_channel_id=0
+    )
+    assert hand._hand == "zlg-hand"
+    assert calls["canfd_device_id"] == 1
+    assert calls["hand_type"] == "R"
+
+
+def test_usb_connection_calls_usb_factory(monkeypatch):
+    calls = {}
+
+    class FakeSDK:
+        @staticmethod
+        def create_hand_by_usb(**kwargs):
+            calls.update(kwargs)
+            return "usb-hand"
+
+    import core_sdk.safety_guard as sg
+
+    monkeypatch.setattr(sg, "OmniHand2025", FakeSDK)
+    monkeypatch.setattr(sg, "HandType", type("HT", (), {"RIGHT": "R", "LEFT": "L"}))
+
+    hand = SafeOmniHand(hand_type="RIGHT", connection="usb", uart_port="/dev/ttyACM1")
+    assert hand._hand == "usb-hand"
+    assert calls["uart_port"] == "/dev/ttyACM1"
+
+
+def test_socketcan_is_the_default_connection(make_hand):
+    hand, _fake = make_hand()
+    assert hand.connection == "socketcan"
+
+
+def test_move_to_stream_sends_full_trajectory_and_lands(make_hand):
+    """stream 模式：定频流送插值轨迹、逐点限位，末端到达目标。"""
+    guard, fake = make_hand(angles=[0.0] * 10, trajectory_mode="stream")
+    target = [0.0, 0.0, 0.4, 0.0, 0.5, 0.5, 0.0, 0.5, 0.0, 0.5]
+    guard.move_to(target, speed_scale=1.0)
+
+    assert len(fake.commands) >= 5
+    assert fake.commands[-1] == pytest.approx(target, abs=1e-6)
+
+    previous = [0.0] * 10
+    max_step = 0.0
+    for command in fake.commands:
+        for a, b in zip(previous, command, strict=True):
+            max_step = max(max_step, abs(b - a))
+        previous = command
+    assert max_step <= guard.max_step_rad + 1e-9
+
+
+def test_move_to_stream_clips_to_limits(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, trajectory_mode="stream")
+    guard.move_to([5.0] * 10, speed_scale=2.0)
+    upper = [joint.upper for joint in guard.joints]
+    assert fake.commands[-1] == pytest.approx(upper, abs=1e-6)
+    assert all(cmd <= up + 1e-9 for cmd, up in zip(fake.commands[-1], upper, strict=True))
+
+
+def test_move_to_stream_noop_when_already_there(make_hand):
+    pose = [0.0, 0.0, 0.4, 0.0, 0.5, 0.5, 0.0, 0.5, 0.0, 0.5]
+    guard, fake = make_hand(angles=pose, trajectory_mode="stream")
+    guard.move_to(pose)
+    assert fake.commands == []
+
+
+def test_move_to_closed_loop_still_available(make_hand):
+    target = [0.0, 0.0, 0.3, 0.0, 0.3, 0.3, 0.0, 0.3, 0.0, 0.3]
+    guard, fake = make_hand(angles=[0.0] * 10, trajectory_mode="closed_loop")
+    guard.move_to(target, speed_scale=1.0)
+    assert fake.commands[-1] == pytest.approx(target, abs=1e-6)
+
+
+def test_move_to_rejects_unknown_mode(make_hand):
+    guard, _fake = make_hand(angles=[0.0] * 10)
+    with pytest.raises(ValueError, match="trajectory_mode|mode"):
+        guard.move_to([0.1] * 10, mode="turbo")
+
+
+def test_get_currents_returns_ten_values(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10)
+    fake.currents = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+    assert guard.get_currents() == [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+
+
+def test_clamp_currents_broadcasts_and_caps(make_hand):
+    guard, _fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=300)
+    assert guard.clamp_currents(120) == [120] * 10
+    with pytest.warns(SafetyWarning):
+        assert guard.clamp_currents(900) == [300] * 10
+    with pytest.raises(ValueError):
+        guard.clamp_currents([1, 2, 3])
+
+
+def test_hold_with_current_calls_mix_control(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=400)
+    guard.hold_with_current(200)
+    assert len(fake.mix_calls) == 1
+    positions, torques = fake.mix_calls[0]
+    assert torques == [200] * 10
+    assert len(positions) == 10 and all(isinstance(p, int) for p in positions)
+
+
+def test_stream_stops_early_on_current(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, trajectory_mode="stream")
+    fake.currents = [500] * 10  # 一开始就"接触"
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    guard.move_to(target, speed_scale=1.0, stop_on_current_ma=150, feedback_every_n=2)
+    assert guard.last_move_info["stopped_early"] is True
+    assert "contact" in guard.last_move_info["reason"]
+    # 提前停止 → 没有走完整条轨迹
+    assert len(fake.commands) < 20
+
+
+def test_close_until_contact_holds_after_contact(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=900,
+                            contact_current_ma=300, contact_delta_ma=120, hold_current_ma=220)
+    fake.currents = [400] * 10
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    info = guard.close_until_contact(target, speed_scale=1.0)
+    assert info["contacted"] is True
+    assert info["hold_current_ma"] == 220
+    assert fake.mix_calls and fake.mix_calls[-1][1] == [220] * 10
+
+
+def test_release_resends_position(make_hand):
+    guard, fake = make_hand(angles=[0.1] * 10)
+    guard.release()
+    assert fake.commands[-1] == [0.1] * 10
+
+
+def test_angles_to_encoders_roundtrip(make_hand):
+    guard, _fake = make_hand(angles=[0.0] * 10)
+    enc = guard.angles_to_encoders([0.0] * 10)
+    assert len(enc) == 10 and all(0 <= v <= 4096 for v in enc)
+    back = guard.encoders_to_angles(enc)
+    assert back == pytest.approx([0.0] * 10, abs=0.02)
+
+
+def test_contact_uses_delta_not_absolute(make_hand):
+    """空载基线上百 mA 但没上升时，不应误判接触。"""
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=900,
+                            contact_current_ma=300, contact_delta_ma=120)
+
+    def _flat(_hand):
+        return [190] * 10  # 一直 190 mA，低于 300 绝对阈值，且无增量
+
+    fake.currents = _flat
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    guard.move_to(target, speed_scale=1.0, stop_on_current_ma=300, stop_on_current_delta_ma=120)
+    assert guard.last_move_info["stopped_early"] is False
+    assert guard.last_move_info["reason"] == "completed"
+
+
+def test_contact_triggers_on_delta(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=900,
+                            contact_current_ma=300, contact_delta_ma=120)
+    state = {"n": 0}
+
+    def _rising(_hand):
+        state["n"] += 1
+        return [190 + 20 * state["n"]] * 10  # 每次读都涨 20 mA
+
+    fake.currents = _rising
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    guard.move_to(target, speed_scale=1.0, stop_on_current_delta_ma=120)
+    assert guard.last_move_info["stopped_early"] is True
+    assert "增量" in guard.last_move_info["reason"]
+
+
+def test_squeeze_stops_when_current_reaches_cap(make_hand):
+    """软物体：电流达到上限 90% 就停，不硬顶。"""
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=600, hold_current_ma=200)
+    state = {"n": 0}
+
+    def _rising(_hand):
+        state["n"] += 1
+        return [min(600, 50 * state["n"]) for _ in range(10)]
+
+    fake.currents = _rising
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    info = guard.squeeze_to_current(target, current_ma=200, speed_scale=1.0)
+    assert info["contacted"] is True
+    assert info["cap_ma"] == 200
+    assert info["reason"].startswith("电流到限")
+    # 位置流送确实下发过（不是混控）
+    assert fake.commands
+
+
+def test_squeeze_clamps_current_to_max(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=300)
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    with pytest.warns(SafetyWarning):
+        info = guard.squeeze_to_current(target, current_ma=900, speed_scale=1.0)
+    assert info["cap_ma"] == 300
+
+
+def test_preflight_blocks_hard_error(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10)
+    fake.error_reports[0].overheat = True
+    with pytest.raises(SafetyError, match="硬件错误标志"):
+        guard.preflight()
+
+
+def test_preflight_warns_on_comm_only(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10)
+    fake.error_reports[0].commu_except = True
+    with pytest.warns(SafetyWarning, match="通讯异常标志"):
+        info = guard.preflight()
+    assert info["peak_temperature_c"] == 30
+
+
+def test_preflight_blocks_over_temperature(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, max_temperature_c=60)
+    fake.temperatures = [30] * 9 + [75]
+    with pytest.raises(SafetyError, match="过热"):
+        guard.preflight()
+
+
+def test_temperature_guard_stops_stream(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, max_temperature_c=60)
+    fake.temperatures = [30] * 9 + [80]
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    with pytest.raises(SafetyError, match="过热"):
+        guard.move_to(target, speed_scale=1.0, feedback_every_n=1)

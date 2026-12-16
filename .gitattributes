@@ -1,0 +1,25 @@
+# 统一行尾，防止 Windows/WSL 交叉 clone 破坏文本文件
+* text=auto eol=lf
+
+# 二进制：禁止任何转换
+*.STL -text
+*.stl -text
+*.STP -text
+*.stp -text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.zip binary
+*.tar binary
+*.npz binary
+*.mp4 binary
+*.bag binary
+*.db3 binary
+*.whl binary
+
+# XML 保持 LF（MuJoCo/URDF 对行尾敏感）
+*.xml text eol=lf
+*.urdf text eol=lf
+*.rviz text eol=lf

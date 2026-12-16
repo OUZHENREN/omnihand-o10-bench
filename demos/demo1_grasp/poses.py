@@ -12,7 +12,14 @@ index_abad, index_pip, middle_pip, ring_abad, ring_pip, pinky_abad, pinky_pip）
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import yaml
+
 from core_sdk.limits import joints_for, normalize_side
+
+# 真机标定后的姿态覆盖文件（由 scripts/calibrate_poses.py --capture 写入）
+POSE_OVERRIDE_PATH = Path(__file__).resolve().parents[2] / "config" / "poses.yaml"
 
 SIDE = "RIGHT"
 
@@ -26,6 +33,12 @@ POSES: dict[str, list[float]] = {
     "pinch": [0.55, -0.95, 0.45, -0.10, 0.95, 0.55, 0.03, 0.55, 0.03, 0.50],
     # 包握：五指一起收，适合海绵块、矿泉水瓶
     "power": [0.75, -1.20, 0.70, -0.14, 1.30, 1.30, 0.14, 1.30, 0.16, 1.30],
+    # 握拳：五指全屈，用于"快速闭合/张开"演示（配合较高 speed_scale）
+    "fist": [0.90, -1.20, 0.75, -0.14, 1.40, 1.42, 0.16, 1.42, 0.18, 1.42],
+    # 食指 + 拇指捏合，其余三指保持张开（类似 🤌）。中指/无名指/小指 pip≈0.02 不动。
+    # 由 sim/tune_pinch.py 在 MuJoCo 里搜出（指尖间距 1.77 mm），比手调更靠谱；
+    # 换手/换批次后重跑那个脚本即可得到新参数。
+    "index_thumb_pinch": [0.30, -0.95, 0.68, -0.08, 0.79, 0.02, 0.02, 0.02, 0.02, 0.02],
 }
 
 # 物体 -> 推荐姿态（后续按实测结果调整）
@@ -34,7 +47,31 @@ OBJECT_POSE_HINT: dict[str, str] = {
     "纸杯": "pinch",
     "矿泉水瓶": "power",
     "积木": "pinch",
+    "螺丝刀": "index_thumb_pinch",
 }
+
+
+def load_overrides() -> dict[str, list[float]]:
+    """读取 config/poses.yaml 里的真机标定结果（没有就返回空）。"""
+    if not POSE_OVERRIDE_PATH.exists():
+        return {}
+    try:
+        data = yaml.safe_load(POSE_OVERRIDE_PATH.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return {}
+    poses = data.get("poses", {}) if isinstance(data, dict) else {}
+    result: dict[str, list[float]] = {}
+    for name, values in poses.items():
+        if isinstance(values, list) and len(values) == 10:
+            result[str(name)] = [float(v) for v in values]
+    return result
+
+
+def available_poses() -> dict[str, list[float]]:
+    """内置姿态 + 标定覆盖（同名时以标定值为准）。"""
+    merged = {name: list(values) for name, values in POSES.items()}
+    merged.update(load_overrides())
+    return merged
 
 
 def validate_pose(name: str, angles: list[float], side: str = SIDE) -> list[float]:
@@ -55,14 +92,15 @@ def validate_pose(name: str, angles: list[float], side: str = SIDE) -> list[floa
 
 
 def get_pose(name: str, side: str = SIDE) -> list[float]:
-    """按名字取姿态（已是校验过的副本）。"""
-    if name not in POSES:
-        raise KeyError(f"未知姿态 {name!r}，可选：{', '.join(POSES)}")
-    return validate_pose(name, POSES[name], side=side)
+    """按名字取姿态（内置 + 真机标定覆盖，已是校验过的副本）。"""
+    poses = available_poses()
+    if name not in poses:
+        raise KeyError(f"未知姿态 {name!r}，可选：{', '.join(sorted(poses))}")
+    return validate_pose(name, poses[name], side=side)
 
 
 def all_poses(side: str = SIDE) -> dict[str, list[float]]:
-    return {name: validate_pose(name, values, side=side) for name, values in POSES.items()}
+    return {name: validate_pose(name, values, side=side) for name, values in available_poses().items()}
 
 
 def suggest_pose(object_name: str, default: str = "pinch") -> str:

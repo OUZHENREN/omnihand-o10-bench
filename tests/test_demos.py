@@ -54,3 +54,22 @@ def test_grasp_sequence_order():
     assert [name for name, _ in sequence] == ["open", "pre_grasp", "pinch"]
     for _name, angles in sequence:
         assert len(angles) == 10
+
+
+def test_fist_pose_is_valid():
+    from demos.demo1_grasp.poses import get_pose
+
+    angles = get_pose("fist")
+    assert len(angles) == 10
+    assert all(angles[i] > 1.0 for i in (4, 5, 7, 9))  # 四指全屈
+
+
+def test_index_thumb_pinch_keeps_other_fingers_open():
+    from demos.demo1_grasp.poses import get_pose
+
+    angles = get_pose("index_thumb_pinch")
+    assert len(angles) == 10
+    assert angles[4] > 0.5            # 食指屈
+    assert angles[5] < 0.1            # 中指张开
+    assert angles[7] < 0.1            # 无名指张开
+    assert angles[9] < 0.1            # 小指张开

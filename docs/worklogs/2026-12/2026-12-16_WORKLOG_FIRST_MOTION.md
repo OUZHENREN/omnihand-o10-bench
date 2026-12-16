@@ -1,0 +1,258 @@
+# 2026-12-16 WORKLOG FIRST_MOTION
+
+## 结论
+
+**首次让手动起来，并且成功**：张开（→ 全伸 0.02 rad）与闭合（→ 半握 0.44 rad）双向都通过，
+速度减半、限位裁剪、停滞保护全程生效。同时查清了 USB 直连的一个硬限制：
+**高频指令会被丢弃**，已用"最小指令间隔"修好，并把结论写进配置。
+
+## 时间线
+
+| 时间 | 事项 | 结果 |
+| :--- | :--- | :--- |
+| 10:20–10:23 | 插 Type-C、上电、Windows 识别 COM11 | 通过 |
+| 10:23 | `usbipd attach --busid 1-4` | `/dev/ttyACM0` 出现 |
+| 10:23 | `check_hardware --connection usb` | 通过（24.000 V / 10 关节 OK / 触觉 0） |
+| 10:27 | 第一次 `open_pose` | **停滞**：手指被压在泡棉下 |
+| 10:28–10:33 | 腾空手指后重跑 | 仍停滞 → 排除机械卡位 |
+| 10:34 | 读错误码/电流/温度 | 全部正常（0 错误、4–16 mA、27–32 °C） |
+| 10:35 | 手动 0.10 rad 单步测试 | **能动** → 指向指令频率问题 |
+| 10:36 | 50 Hz / 10 Hz / 3.3 Hz 对比测试 | **50 Hz 只约 1/3 指令生效** |
+| 10:37 | 加入"下发→等到位"逻辑 | 收尾阶段误判停滞（已修） |
+| 10:39 | 改为最小指令间隔 0.12 s | 闭合 0.3 s、张开 0.7 s，双向通过 |
+
+## 关键实测数据
+
+**指令频率对比**（同一段 0.5 rad 行程）：
+
+| 策略 | 25 条指令后实际位移 | 结论 |
+| :--- | :--- | :--- |
+| 50 Hz（20 ms） | 0.160 rad | 约 1/3 生效，其余被丢 |
+| 10 Hz（100 ms） | 0.131 rad（已到机械端） | 生效 |
+| 手动 0.25 插值 + 300 ms | 逐条都生效 | 稳定 |
+
+**运动验证**（speed_scale=0.5，`min_command_interval=0.12`）：
+
+```text
+闭合到 pre_grasp : 0.3 s -> [0.152, -0.417, 0.245, -0.041, 0.438, 0.441, 0.016, 0.441, 0.018, 0.439]
+张开回 0         : 0.7 s -> [0.002, -0.007, 0.002, -0.006, 0.017, 0.024, 0.004, 0.020, 0.006, 0.021]
+```
+
+每周期步长 = 名义速度 2.0 × 0.5 × 0.12 s = 0.12 rad，仍受 `max_step_rad=0.15` 兜底。
+
+## 问题与解决
+
+| 问题 | 根因 | 解决 |
+| :--- | :--- | :--- |
+| `open_pose` 停滞（第一次） | 手掌朝下压在泡棉上，蜷曲手指被自身重量压住 | 抬起/掌心朝上，指尖悬空 |
+| 腾空后仍停滞 | USB 串口 50 Hz 下发时约 2/3 指令被固件丢弃 | 新增 `safety.min_command_interval`（USB 用 0.12） |
+| 收尾阶段误报停滞 | 残差小于 0.02 rad 时不可能有"推进"，被判定卡住 | 停滞判定改为绝对弧度 + 残差阈值 0.08 rad |
+| `move_to` 超时偏紧 | 预算按标称 dt 计算，未考虑伺服滞后 | 预算改为 `planned × interval × 5 + 5` |
+| 手型误报"不一致" | 解析把 `Unknown]` 的 `]` 带进值里 | 正则取值，未知手型只提醒不阻塞 |
+
+## 改动
+
+- `core_sdk/safety_guard.py`：最小指令间隔、自适应超时、弧度制停滞判定、`OMNIHAND_CONNECTION` 覆盖
+- `config/o10_config.yaml`：新增 `safety.min_command_interval: 0.12`（CAN 链路可改 0）
+- `.vscode/tasks.json`（18 个任务）+ `.vscode/settings.json`
+- `scripts/open_pose.py`、`smoke_test_socketcan.py`：新增 `--connection`
+- `core_sdk/hardware.py`：手型解析修复
+- 测试：90 项通过
+
+## 真机
+
+**有动作**：张开 + 闭合各一次，全程 `speed_scale=0.5`、限流 1.50 A、手部悬空。
+
+## CAN-FD 适配器接入（当天下午）
+
+MiniCANFD 到货，接入过程与结果：
+
+| 步骤 | 结果 |
+| :--- | :--- |
+| `usbipd list` 识别 | `1-6  0c72:0012  XCAN-USB FD`（PEAK 厂商号 → **PCAN 兼容模式**） |
+| `usbipd bind --busid 1-6`（Windows 管理员） | 成功，状态变 Shared |
+| `usbipd attach --wsl --busid 1-6` | 成功 |
+| 内核自动绑定 | `peak_usb` 自动加载，`dmesg` 显示 `PEAK-System PCAN-USB FD v2 fw v3.2.0`，`can0` 注册 |
+| `bringup_can.sh` | **参数全部被接受**：`bitrate 1000000 sample-point 0.800` / `dbitrate 5000000 dsample-point 0.750` / `<FD>` / `ERROR-ACTIVE` |
+
+**结论**：板子、驱动、CAN-FD 配置链路已就绪，只差手侧 CAN 线的物理转接。
+**不需要刷 gs_usb 固件**——出厂即 PCAN 模式。
+
+已知限制：`peak_usb` **不支持 loopback 控制模式**（`ip link ... loopback on` 报错），
+因此无法"空跑自环"，收发验证必须等接上手。
+
+待办：手侧 CAN 插头为 **3 孔壳体 / 2 个金属触片**（宽 4.95 mm，疑似 GH1.25 3P），
+需买带线插头（已列采购清单），到货后接 `H` / `L`、`G` 空。
+
+## 触觉真伪排查（下午，结论：确认无触觉）
+
+CAN 通了以后 `check_hardware.py` 报"7 个触觉传感器"，一度误判为触觉版。逐层验证后推翻：
+
+| 证据 | 结果 |
+| :--- | :--- |
+| `get_num_of_tactile_sensors()` | 7（CAN）/ 0（USB，查询超时） |
+| 各路点数 | THUMB 16 / INDEX 18 / MIDDLE 18 / RING 18 / LITTLE 18 / PALM 78 / DORSUM 102 |
+| 序列号查询 | **全部超时，SN 为空** |
+| **按压指尖后读数** | **三轮全部 sum=0、peak=0** |
+
+查官方《OmniHand 灵巧手产品使用说明书》4.3 节：通信协议里触觉传感器是**固定定义 1–7 路**，
+所以标准版固件同样返回完整传感器表——**数量接口不可信**。按压无响应才是判据。
+**结论：实物为标准版（无触觉），与采购一致。**
+
+已修正：README / official.md / first_power_on.md 的表述，`check_hardware.py` 现在打印
+7 路点数与 sum/peak，并提示"按压复测"。
+
+## CAN-FD 下的动作验证（13:05–13:10）
+
+H/L 对调后 CAN 应答恢复，`check_hardware` 读满 10 关节。随后在 CAN 上做动作测试：
+
+| 指令间隔 | 闭合到 pre_grasp | 张开回 0 | 结果 |
+| ---: | ---: | ---: | :--- |
+| 0.12 s | 0.70 s | 0.70 s | ✅ |
+| 0.06 s | 1.57 s | 1.07 s | ✅ |
+| 0.02 s（50 Hz） | 停滞 | 停滞 | ❌ |
+
+**结论**：50 Hz 高频下发在这只手的固件/SDK 版本上不可靠，**USB 与 CAN 表现一致**，
+与传输层无关。`safety.min_command_interval` 保持 **0.12**（当前最快且稳定）。
+实际关节速度约 0.6–0.7 rad/s（speed_scale=0.5，名义 1.0 rad/s），与限速模型吻合。
+
+## 50 Hz 问题的真正原因与修复（13:15–13:30）
+
+先前结论"50 Hz 不可靠"**是错的**，真因在自研封装而不是硬件。
+
+| 实验 | 结果 |
+| :--- | :--- |
+| 开环流送 50 条（不读反馈） | 耗时 1.09 s = **46 Hz**，末端误差 0.017 rad |
+| 0.94 rad / 0.25 s（≈3.5 rad/s） | 仍跟得上，末端误差 0.02 rad |
+| 旧闭环 move_to（每周期读反馈） | 被读回往返拖到 ~8 Hz，高频时命令堆积 → 停滞 |
+
+**结论：手的通信与伺服本身支持 50 Hz，是"每周期读一次反馈"的闭环写法把频率压死了。**
+
+修复：`core_sdk` 新增 `trajectory_mode: stream`（默认）——读一次起点，按 `control_hz`
+定频流送插值轨迹，逐点过限位，末端读回校验并告警。旧写法保留为 `closed_loop`。
+
+真机验证（CAN-FD）：
+
+| speed_scale | 闭合（pinch） | 张开 | 末端误差 |
+| ---: | ---: | ---: | ---: |
+| 0.5 | 1.19 s | 1.18 s | 0.02 rad |
+| 1.0 | **0.67 s** | **0.66 s** | 0.02 rad |
+| 1.5 | 0.50 s | 0.49 s | 0.03 rad |
+
+测试：95 项通过。
+
+## 软件补齐：力控 / 标定 / 冒烟（14:00–14:40）
+
+| 项 | 交付 |
+| :--- | :--- |
+| 力/电流闭环 | `get_currents` / `hold_with_current`（`mix_control_by_pt`）/ `close_until_contact` / `release`；角度↔编码换算封装 |
+| 夹持标定 | `scripts/calibrate_grasp.py` + `docs/grasp_control.md`（含 1.50 A 实测记录表） |
+| 姿态标定 | `scripts/calibrate_poses.py` → `config/poses.yaml`，`get_pose` 自动优先标定值 |
+| 中途反馈 | stream 模式每 N 周期读电流，超阈值提前停止（`last_move_info`） |
+| 冒烟 | `scripts/smoke_real.sh`（默认只读，`--move` 才动） |
+| 文档修正 | AGENTS.md 的 SDK demo 路径改为实际 `third_party/omnihand_sdk/linux/...` |
+
+踩坑：官方 Solver 的 `active_joint_pos_to_actuator_input` 收到 numpy 标量会**静默返回空向量**，
+必须传纯 Python `float`——已在封装里强制转换并加断言。
+
+测试：102 项通过（fake hand）。
+
+### 力控真机验证（14:10–14:50）
+
+手恢复供电后逐项验证：
+
+| 项 | 结果 |
+| :--- | :--- |
+| 读关节角 | 10 个 ✅ |
+| 角度↔编码往返 | 误差 **0.005 rad** ✅ |
+| 读电流 | 10 路 ✅（悬空 5–10 mA） |
+| `hold_with_current(100)` | 混控下发成功，实测电流跟随 ✅ |
+| 空夹 `close_until_contact` | 首版用绝对电流阈值 → **误判接触**（空夹 221 mA） |
+
+**关键修正**：接触判据从"电流绝对值"改为"**位置误差**"——空夹时角度误差仅 0.053 rad，
+被挡住会迅速拉大。三判据并存（角度误差 0.12 rad / 电流绝对 300 mA / 增量 250 mA）。
+
+复测：空夹 `contacted=False, completed`，角度误差 0.053 rad ✅ 不再误报。
+
+**又一个大坑：混控在本机不生效。** 连发 10 帧 `mix_control_by_pt`（位置改动明显、
+电流 300–400 mA），`get_all_joint_positions()` 一个 tick 都不变；返回的 `MixCtrl`
+`ctrl_mode=3` 但 `tgt_posi=0`，与下发值不符。官方 demo 同参数也无法驱动。
+→ 放弃混控，改为**「位置流送 + 电流监控 + 到限回退」**（`squeeze_to_current`），
+这条路真机验证有效：
+
+| 场景 | 结果 |
+| :--- | :--- |
+| 揉成团的手套 | 电流从 ~60 升到 **343 mA**（说明确实在挤压软物） |
+| 一包纸巾（限 250 mA） | 停在 **286 mA**，回退 0.03 rad 后保持电流 ~13 mA |
+| 空夹 pre_grasp | `contacted=False`，角度误差 0.053 rad，不误报 |
+
+## 固定演示动作 + 安全审计（15:00–15:40）
+
+**两个固定演示（按负责人需求定稿）**
+- 姿态：`fist`（五指全屈）、`index_thumb_pinch`（食指+拇指捏合，其余三指 pip≈0.02 保持张开）
+- 脚本：`demos/demo1_grasp/fixed_demos.py --demo quick|pinch`
+  - `quick`：握拳 ↔ 张开，`--speed 1.0`，展示响应速度
+  - `pinch`：食指+拇指捏合，其余三指不动（🤌），`--speed 0.5`
+  - 均带 preflight、电流保护、`try/finally` 张开
+- 真机验证：quick 2 次（43/45 mA）、pinch 2 次（50/52 mA），温度峰值 45 ℃
+- 新增 `scripts/pre_demo_check.sh`：演示前只读预检（接口/驱动/电压/温度/错误标志）
+
+**安全加固（对应 `docs/safety_audit.md`）**
+
+| 新增 | 作用 |
+| :--- | :--- |
+| 停止后自动回退 0.05 rad | 硬物顶住时卸力（实测 700 mA → 14 mA） |
+| `check_temperature()` | 每 N 周期测温，≥70 ℃ 中止 |
+| `preflight()` | 硬错误（过温/过流/堵转/电机异常）阻断；通讯残留告警；角度越界告警 |
+| smoothstep 缓动 | 起停平滑，且时长补偿保证峰值速度=名义上限 |
+| `hold_current_ma` 200 → 350 | 厚软物体不再"一碰就停" |
+
+**记录在案、软件无法修复**（详见文档 S12–S23）：无真实力闭环（混控失效）、无触觉、
+电源 1.5 A vs 峰值 3.5 A、掉线后手保持姿态、无硬件急停、零位未标定、
+PCAN 模式不支持 loopback 等。
+
+测试：111 项通过。
+
+## 断电重启后的复检（16:10）
+
+| 项 | 结果 |
+| :--- | :--- |
+| CAN/驱动/电压/关节 | ✅ 全部正常（错误计数 0，10 关节可读） |
+| `commu_except` | ⚠️ 仍有 7–8 个关节为 True，但 5 次查询 **0 次超时**，且集合每次变化 → 固件标志未清零/语义为"曾发生"，降级为告警 |
+| 温度 | ⚠️ 空载读数 **37–45 ℃**，与刚重启不符 → 疑似传感器偏置 |
+
+**据此加固**：温度保护改为"绝对 70 ℃ **+ 相对升温 15 ℃**"双判据（`max_temperature_rise_c`），
+避免绝对阈值把正常状态判成过热。已记入 `docs/safety_audit.md` S24、S25。
+
+## 仓库基建与"零折腾"改造（15:00–15:40）
+
+| 交付 | 说明 |
+| :--- | :--- |
+| `.gitattributes` | `*.STL -text`、`*.xml eol=lf`，防 Windows/WSL 交叉 clone 损坏模型 |
+| `.github/CODEOWNERS` + PR/Issue 模板 | 文件归属与"怎么验证"的强制格式 |
+| `scripts/bootstrap.sh` | 一条命令：系统包→venv→torch→依赖→SDK→自检 |
+| `scripts/setup_workstation.sh --role sim\|real\|all` | 按角色安装；自动写 `MUJOCO_GL=egl`；检测 GPU 选 cu124/CPU |
+| `scripts/setup_permissions.sh` | 一次性 setcap + udev + systemd，之后 CAN 不再要 sudo |
+| `scripts/export_env.sh` + `requirements-lock.txt` | 环境导出，便于迁移到师弟电脑 |
+| `scripts/fetch_sdk.sh` | SDK 下载/安装独立出来，`setup_env.sh` 改为调用 |
+| `docs/handover.md` / `faq.md` / `sim_setup_wsl.md` / `tech_stack.md` | 新人 5 步、12 个坑、仿真环境、技术栈结论 |
+| `.vscode/tasks.json` | 纳入版本管理；**29 个任务全部去掉 sudo** |
+
+验证：`check_hardware.py` 免密通过（24000 mV / 10 关节）；`MUJOCO_GL=egl` 与 `osmesa` 均渲染成功；
+`sim/train_smoke.py` PPO 32 步 0.1 s 完成；112 项测试通过。
+
+## 限制 / 风险
+
+- **USB 直连不适合精细操作**：控制频率实测量级 ~8 Hz，且回读会先回显指令值；
+  CAN-FD 已打通，正式链路用它。
+- 50 Hz 已可用（stream 模式），限制解除；但**力矩闭环**尚未实现，
+  Demo 1 的抗扰动仍按"位置 + 电流限幅"处理，后续可用 `mix_control_by_pt/pvt` 升级。
+- 官方定位：CAN-FD 是控制主链路（1 Mbps / 5 Mbps），USB 是调试/过渡。
+- CAN 模块到货后需重新验证限位与速度，并把 `min_command_interval` 调回 0。
+
+## 下一步
+
+1. 采购 GH1.25 3P / PH2.0 带线插头（或混装包），把手的 CAN 接到 MiniCANFD 的 H / L。
+2. 接好后：`can_diag.sh` 抓包 → `check_hardware.py`（socketcan），确认 `Arbitration/Data Bitrate = 1 Mbps / 5 Mbps`。
+3. 通过后把 `safety.min_command_interval` 调回 0，重测张开/闭合速度（应明显快于 USB）。
+4. 录一段正常动作视频，向导师申请拓竹 A1。

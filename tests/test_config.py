@@ -33,6 +33,10 @@ def test_config_uses_can_fd_bitrates():
     assert cfg["can_bitrate"] == 1_000_000
     assert cfg["can_dbitrate"] == 5_000_000
     assert cfg["can_interface"] == "can0"
+    assert cfg["connection"] == "socketcan"
+    assert cfg["canfd_device_id"] == 0
+    assert cfg["canfd_channel_id"] == 0
+    assert cfg["uart_port"] == "/dev/ttyACM0"
 
 
 def test_from_yaml_maps_every_safety_field(monkeypatch):
@@ -49,5 +53,7 @@ def test_from_yaml_maps_every_safety_field(monkeypatch):
     assert captured["can_interface"] == "can0"
     assert captured["max_step_rad"] == 0.15
     assert captured["control_hz"] == 50.0
+    assert captured["connection"] == "socketcan"
+    assert captured["uart_port"] == "/dev/ttyACM0"
     assert captured["speed_scale"] == 1.0
     assert captured["max_joint_speed_rad_s"] == 2.0

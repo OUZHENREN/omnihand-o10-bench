@@ -16,8 +16,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core_sdk import (  # noqa: E402
     SafeOmniHand,
+    hand_type_verdict,
     probe_product_type,
     probe_tactile,
+    probe_tactile_data,
+    reported_hand_type,
+    tactile_data_verdict,
     tactile_verdict,
 )
 
@@ -42,12 +46,25 @@ def print_joint_table(hand: SafeOmniHand, angles: list[float]) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="OmniHand 2025 (O10) 只读硬件自检")
     parser.add_argument("--config", default="config/o10_config.yaml", help="配置文件路径")
+    parser.add_argument(
+        "--connection",
+        default=None,
+        choices=["socketcan", "zlgcan", "usb"],
+        help="覆盖连接方式：zlgcan=ZLG 盒子；usb=Type-C 直连（过渡方案）",
+    )
     args = parser.parse_args()
 
-    hand = SafeOmniHand.from_yaml(args.config)
+    hand = SafeOmniHand.from_yaml(args.config, connection=args.connection)
     print(f"[配置] {Path(args.config).resolve()}")
-    print(f"        hand_type={hand.side}, can_interface={hand.can_interface}, "
+    print(f"        hand_type={hand.side}, connection={hand.connection}, "
           f"hand_device_id={hand.hand_device_id}")
+    if hand.connection == "usb":
+        print(f"        uart_port={hand.uart_port}")
+    elif hand.connection == "socketcan":
+        print(f"        can_interface={hand.can_interface}")
+    else:
+        print(f"        canfd_device_id={hand.canfd_device_id}, "
+              f"canfd_channel_id={hand.canfd_channel_id}")
     print(f"        control_hz={hand.control_hz:g}, speed_scale={hand.speed_scale:g}, "
           f"max_step_rad={hand.max_step_rad:g}")
 
@@ -56,8 +73,14 @@ def main() -> int:
         return 1
 
     print("\n✅ SocketCAN 初始化成功")
-    print(f"[厂商] {hand.get_vendor_info()}")
-    print(f"[设备] {hand.get_device_info()}")
+    vendor_info = hand.get_vendor_info()
+    device_info = hand.get_device_info()
+    print(f"[厂商] {vendor_info}")
+    print(f"[设备] {device_info}")
+
+    reported = reported_hand_type(device_info)
+    hand_type_ok, hand_type_msg = hand_type_verdict(reported, hand.side)
+    print(f"[手型] {hand_type_msg}")
     product_type = probe_product_type(hand)
     if product_type is not None:
         print(f"[机型] product_type={product_type}")
@@ -72,14 +95,27 @@ def main() -> int:
         print(f"       序列号: {tactile['serial_numbers']}")
     print(f"       结论: {tactile_verdict(tactile)}")
 
-    print("\n[提示] 请同时核对设备信息中的左右手字段与机身铭牌；读回角度若普遍越界，"
-          "优先怀疑 hand_type 配反或关节映射不一致。")
+    rows = probe_tactile_data(hand)
+    if rows:
+        print("\n[触觉数据] 读一次原始数据（判断真假靠这个，不靠数量）")
+        for row in rows:
+            print(f"       {row['sensor']:<7} points={row['points']:<4} "
+                  f"sum={row['total']:<5} peak={row['peak']}")
+        print(f"       判定: {tactile_data_verdict(rows)}")
+        print("       ⚠️ 请用手指/海绵**按压指尖**后再跑一次：数值仍全 0 = 没有触觉传感器")
+
+    print("\n[提示] 读回角度若普遍越界，优先怀疑 hand_type 配反或关节映射不一致。")
 
     if problems:
         print("\n⚠️ 检测到越界关节：", file=sys.stderr)
         for item in problems:
             print(f"   - {item}", file=sys.stderr)
         return 2
+
+    if not hand_type_ok:
+        # 设备不上报手型属于常态（不影响读写），只做人工核对提醒，不阻塞后续动作。
+        print(f"\n⚠️ 手型需人工确认：{hand_type_msg}", file=sys.stderr)
+        print("   （已按配置继续，上动作前请确认实物是右手）", file=sys.stderr)
 
     print("\n✅ 自检通过（未驱动任何电机）")
     return 0

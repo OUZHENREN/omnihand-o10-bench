@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "dev/*", dev/integration]
   pull_request:
 
 jobs:
@@ -45,3 +45,8 @@ jobs:
 
       - name: Demo 1 dry-run (no hardware)
         run: python3 demos/demo1_grasp/grasp_demo.py --object 海绵块
+
+      - name: Fixed demos dry-run (no hardware)
+        run: |
+          python3 demos/demo1_grasp/fixed_demos.py --demo quick
+          python3 demos/demo1_grasp/fixed_demos.py --demo pinch

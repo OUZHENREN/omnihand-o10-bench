@@ -5,9 +5,10 @@
 
 ## 机型与边界
 - **实物**：OmniHand 2025（O10），**右手**，**标准（非触觉）版**；10 主动 + 6 被动自由度，24V DC。
-- **触觉**：官方同时销售「标准版」与「触觉版（with Tactile）」两个型号，标准版机身不带 1D 触觉传感器。
-  本仓库按实物为准，`scripts/check_hardware.py` 会打印设备自报的触觉传感器数量（标准版应为 0）——
-  **以实测为准，不靠商品页或 SDK 文档推断**（SDK 文档默认描述的是触觉版）。
+- **触觉**：官方同时销售「标准版」与「触觉版（with Tactile）」两个型号，本仓库实物为**标准版，无触觉**。
+  **注意**：`get_num_of_tactile_sensors()` 在标准版上也会返回 **7**（协议固定定义 7 路），
+  数据恒为 0、SN 查询超时。**判断真伪只能靠"按压指尖看数据是否变化"**，
+  详见 [docs/official.md](docs/official.md)。
 - **通信**：全员统一走 **CAN-FD**（Ubuntu 24.04 + Linux SocketCAN `can0`，仲裁 1 Mbps / 数据 5 Mbps，
   采样点 80% / 75%），不经过 RS485 过渡。
 - **寒假范围**：不上 CS625 机械臂，桌面固定工位**先做通 Demo 1**（抓取 + 抗扰动）；
@@ -87,6 +88,7 @@ pytest
 - [docs/open_source.md](docs/open_source.md)：**复用指南**（官方 demo 索引、可拉取仓库、防重复造轮子规则）
 - [docs/demos.md](docs/demos.md)：Demo 1–4 讲解、排期与两人分工
 - [docs/readiness.md](docs/readiness.md)：上机就绪清单（硬件/环境/协作/安全）
+- [docs/first_power_on.md](docs/first_power_on.md)：**首次上电与接线**（USB 过渡 → CAN-FD）
 - [docs/worklogs/](docs/worklogs/README.md)：工作日志规范与每日记录（`./scripts/sync_obsidian.sh` 同步到 Obsidian）
 - [docs/todos/](docs/todos/)：每人一份待办（负责人 / 高源 / 冯连鹏），避免同文件冲突
 - [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)：分支、PR 与冲突处理
@@ -116,3 +118,16 @@ CI 见 `.github/workflows/ci.yml`：Python 3.10 / 3.12 跑纯逻辑单测 + 脚�
 ## 已知限制
 - `demos/`、`cad/` 仍以说明为主；`sim/` 目前只有 URDF 校验，MuJoCo 模型加载由冯连鹏落地（模型已在 `assets/`）。
 - 标准版无触觉，Demo 2/3 的接触反馈只能靠视觉与电流/位置间接判断，方案上需提前考虑。
+
+## 环境与交付（2026-12-16 起）
+
+```bash
+./scripts/bootstrap.sh --role all      # 新机器一条命令装齐（WSL）
+sudo ./scripts/setup_permissions.sh    # 一次性免密（之后不再要 sudo）
+./scripts/pre_demo_check.sh            # 演示前只读预检
+python3 sim/train_smoke.py             # 仿真训练冒烟（MuJoCo+SB3）
+./scripts/export_env.sh [--wheels]     # 导出环境，便于迁移
+```
+
+文档：[交接单](docs/handover.md) · [常见坑](docs/faq.md) · [安全审计](docs/safety_audit.md) ·
+[仿真环境](docs/sim_setup_wsl.md) · [技术栈](docs/tech_stack.md) · [抓取力控](docs/grasp_control.md)

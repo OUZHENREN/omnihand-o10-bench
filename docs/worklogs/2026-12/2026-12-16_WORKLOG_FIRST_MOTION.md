@@ -63,6 +63,27 @@
 
 **有动作**：张开 + 闭合各一次，全程 `speed_scale=0.5`、限流 1.50 A、手部悬空。
 
+## CAN-FD 适配器接入（当天下午）
+
+MiniCANFD 到货，接入过程与结果：
+
+| 步骤 | 结果 |
+| :--- | :--- |
+| `usbipd list` 识别 | `1-6  0c72:0012  XCAN-USB FD`（PEAK 厂商号 → **PCAN 兼容模式**） |
+| `usbipd bind --busid 1-6`（Windows 管理员） | 成功，状态变 Shared |
+| `usbipd attach --wsl --busid 1-6` | 成功 |
+| 内核自动绑定 | `peak_usb` 自动加载，`dmesg` 显示 `PEAK-System PCAN-USB FD v2 fw v3.2.0`，`can0` 注册 |
+| `bringup_can.sh` | **参数全部被接受**：`bitrate 1000000 sample-point 0.800` / `dbitrate 5000000 dsample-point 0.750` / `<FD>` / `ERROR-ACTIVE` |
+
+**结论**：板子、驱动、CAN-FD 配置链路已就绪，只差手侧 CAN 线的物理转接。
+**不需要刷 gs_usb 固件**——出厂即 PCAN 模式。
+
+已知限制：`peak_usb` **不支持 loopback 控制模式**（`ip link ... loopback on` 报错），
+因此无法"空跑自环"，收发验证必须等接上手。
+
+待办：手侧 CAN 插头为 **3 孔壳体 / 2 个金属触片**（宽 4.95 mm，疑似 GH1.25 3P），
+需买带线插头（已列采购清单），到货后接 `H` / `L`、`G` 空。
+
 ## 限制 / 风险
 
 - **USB 直连不适合精细操作**：指令接受率约 1/3，控制频率实测量级只有 ~8 Hz；
@@ -72,7 +93,7 @@
 
 ## 下一步
 
-1. CAN-FD 模块到货：接线 → `usbipd attach` → `bringup_can.sh` → `check_hardware.py`（默认 socketcan）。
-2. 复核 `Arbitration/Data Bitrate` 是否变成 1 Mbps / 5 Mbps。
-3. 通过后把 `min_command_interval` 调回 0，重测张开/闭合速度。
+1. 采购 GH1.25 3P / PH2.0 带线插头（或混装包），把手的 CAN 接到 MiniCANFD 的 H / L。
+2. 接好后：`can_diag.sh` 抓包 → `check_hardware.py`（socketcan），确认 `Arbitration/Data Bitrate = 1 Mbps / 5 Mbps`。
+3. 通过后把 `safety.min_command_interval` 调回 0，重测张开/闭合速度（应明显快于 USB）。
 4. 录一段正常动作视频，向导师申请拓竹 A1。

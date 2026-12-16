@@ -94,7 +94,7 @@ def render(data: dict) -> str:
                "09:00 站会 10 分钟 → 上机前 ./scripts/pre_demo_check.sh\n"
                "上午 高源真机（09:00–13:00） / 下午 冯连鹏真机（14:00–18:00）\n"
                "收工  python3 scripts/open_pose.py --yes → 断电 → git commit 存档 → 群里打卡\n"
-               "       工作日志记录在 docs/worklogs/YYYY-MM/（一天一篇）\n"
+               "       日志：有进展就追加 docs/worklogs/YYYY-MM/（一天一篇）→ 立刻 sync_obsidian.sh\n"
                "推送  本地 commit 随便存；远程只在“一块功能做完”时 git push origin dev/<名字>\n"
                "```\n")
     out.append("## 6. 关键决策（详见 [decisions.md](decisions.md)）\n")

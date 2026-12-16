@@ -65,6 +65,7 @@ scripts:
   - { path: scripts/fetch_references.sh,     group: 工具, title: 拉取参考开源仓库,          owner: lead }
   - { path: scripts/install_git_hooks.sh,    group: 工具, title: 装 pre-push 钩子,           owner: lead }
   - { path: scripts/release.sh,              group: 工具, title: 打 tag + 生成 Release 说明, owner: lead }
+  - { path: scripts/export_hand_stl.py,        group: 工具, title: 导出整手合并 STL,      owner: lead }
   - { path: print/make_chessboard.py,           group: 工具, title: 生成棋盘格 PDF,        owner: lead }
   - { path: print/make_safety_checklist.py,     group: 工具, title: 生成安全清单 PDF,      owner: lead }
   - { path: scripts/gh_release_upload.sh,    group: 工具, title: 上传 Release 附件,          owner: lead }
@@ -77,6 +78,7 @@ scripts:
   - { path: demos/demo2_vision_grasp/detect_tags.py,      group: Demo2, title: AprilTag 检测, owner: gaoyuan }
   - { path: demos/demo2_vision_grasp/select.py,           group: Demo2, title: 抓取位姿选择,  owner: gaoyuan }
   - { path: demos/demo2_vision_grasp/vision_grasp.py,     group: Demo2, title: 视觉抓取串联,  owner: gaoyuan }
+  - { path: scripts/export_hand_stl.py,        group: 工具, title: 导出整手合并 STL,      owner: lead }
   - { path: print/make_chessboard.py,                     group: 工具,  title: 生成棋盘格标定板 PDF, owner: lead }
   - { path: sim/load_model.py,     group: 仿真, title: 加载 MuJoCo 模型,  owner: fenglianpeng }
   - { path: sim/urdf_check.py,     group: 仿真, title: URDF 与限位一致性, owner: fenglianpeng }

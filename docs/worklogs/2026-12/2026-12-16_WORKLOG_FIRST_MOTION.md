@@ -304,6 +304,45 @@ check_md_links.py         ✅
 只读状态：24.00 V / 0.105 A / 2.52 W 待机（晚间未做动作）。
 线束加固待办：端子拧紧 + 电工胶布 + CAN/电源分束。
 
+
+## 晚间续：安全清单 / 整手 STL / SolidWorks 网格（20:00–22:15）
+
+### 独立《上机安全清单》
+
+原来清单埋在 `safety_audit.md` §3，抽出来做成独立单页：
+
+- `docs/safety_checklist.md`：22 项勾选（上电前 8 / 上电后 5 / 演示中 5 / 收工 4）+ 异常处理 + 签字栏
+- `print/safety_checklist_A4.pdf`：A4 一页可打印（含勾选框、签字栏）
+- `print/make_safety_checklist.py`：从 md 渲染 PDF（自动处理 `℃`/markdown 符号/表格）
+
+### 整手合并 STL（CAD 参考）
+
+- `scripts/export_hand_stl.py`：按 MuJoCo 零位位姿把 21 个零件拼成单个 STL
+- 产出：`print/omnihand_right_assembled.stl`（34.0 万面）、`..._left...`（37.0 万面），单位 mm
+- 包围盒 71.9 × 179.8 × 188.5 mm（左右一致，镜像）
+- 坑：官方 `omnihand_right.xml` 的 `<include file="omnihand_asset.xml">` 被注释掉，单独加载报
+  `unknown default class name 'plastic_collision'`；`scene.xml` 组合后才正常。脚本自动补齐资产并
+  把临时 XML 写到 `/tmp`（`assets/` 保持只读）。
+- 另：`print/r_palm_smooth_mm.stl`——掌体 Taubin 平滑 20 轮 + 减面到 2.5 万面（mm 单位），供 CAD 导入。
+
+### SolidWorks 网格显示问题（答疑）
+
+导入 STL 后是「图形实体」，三角面是几何本身，无法一键变光滑。给出四档方案：
+① 显示改"着色"；② 重新导入时选「曲面实体 + 尝试形成实体」；③ SW Premium 的 ScanTo3D 曲面向导；
+④ 手工重建（底座设计推荐，只需底面轮廓+孔位+包络）。已交付平滑版 STL 供试。
+
+### 工作流调整（按负责人要求）
+
+**取消 21:30 定时任务**，改为"有进展就记、记完立刻同步 Obsidian"。已写入 `AGENTS.md` /
+`kickoff.md` / `handover.md` / `index.md` 生成器。
+
+### 验证
+
+```text
+ruff ✅  pytest 112 ✅  doc_index --check ✅  md links ✅
+左右整手 STL：包围盒一致，预览渲染正常
+```
+
 ## 限制 / 风险
 
 - **USB 直连不适合精细操作**：控制频率实测量级 ~8 Hz，且回读会先回显指令值；

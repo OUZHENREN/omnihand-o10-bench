@@ -39,6 +39,7 @@
 - 提交前必须通过：`ruff check .`、`pytest`；改了文档再跑 `python3 scripts/check_md_links.py` 与 `python3 scripts/doc_index.py --check`。
 - 新功能配测试；测试不需要真机（用 fake hand）。
 - 工作日志：**一天一篇**（`docs/worklogs/YYYY-MM/YYYY-MM-DD_WORKLOG_<主题>.md`），按时间分节；只有完全无关的事才另起文件。
+  **不用定时任务**：每完成一件有实质进展的事，立刻追加一节到今天日志，然后马上跑 `./scripts/sync_obsidian.sh` 同步到 Obsidian。
 - 文档用中文，文件名用英文小写。
 
 ## 5. 常用命令

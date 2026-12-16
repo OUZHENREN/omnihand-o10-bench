@@ -437,6 +437,132 @@ class SafeOmniHand:
         )
         return info
 
+    def squeeze_to_current(
+        self,
+        target_angles: Sequence[float],
+        current_ma: int | None = None,
+        speed_scale: float | None = None,
+        squeeze_extra_rad: float = 0.10,
+        hold_s: float = 0.0,
+        back_off_rad: float = 0.03,
+        timeout_s: float | None = None,
+        feedback_every_n: int | None = None,
+    ) -> dict[str, object]:
+        """按"电流限力"挤压到目标姿态，**适合海绵/纸杯/手套这类软、易变形物体**。
+
+        实现方式（2026-12-16 真机实测结论）：**不用混控**——官方
+        ``mix_control_by_pt`` 在本机固件上不驱动电机（连发 10 帧 ticks 不变），
+        因此改为「位置流送 + 电流监控 + 到限回退」：
+
+        1. 朝 ``target + squeeze_extra_rad``（限位内）流送位置；
+        2. 每 ``feedback_every_n`` 个周期读一次电流；
+        3. 峰值达到电流上限 → 立即停，并**回退 back_off_rad**（避免持续压紧）；
+        4. 也可以因为位置误差过大（硬物挡住）而停。
+
+        返回 dict：angles / currents / peak_ma / contacted / reason。
+        """
+        target = self._validate_target(target_angles)
+        cap_value = self.hold_current_ma if current_ma is None else int(current_ma)
+        cap = self.clamp_currents(cap_value)
+        limit = max(cap)
+        scale = self.speed_scale if speed_scale is None else float(speed_scale)
+        if not math.isfinite(scale) or scale <= 0:
+            raise ValueError(f"speed_scale 必须为正数，收到 {speed_scale!r}")
+
+        start = self.get_active_angles()
+        deep = [joint.clamp(value + squeeze_extra_rad) for value, joint in zip(target, self.joints, strict=True)]
+
+        distance = max((abs(d - s0) for s0, d in zip(start, deep, strict=True)), default=0.0)
+        if distance <= 1e-6:
+            return {
+                "angles": list(start),
+                "currents": self.get_currents(),
+                "peak_ma": 0,
+                "contacted": False,
+                "reason": "already",
+            }
+
+        speed = self.max_joint_speed_rad_s * scale
+        duration = distance / speed
+        every_n = max(1, int(feedback_every_n if feedback_every_n is not None else self.feedback_every_n))
+        interval = 1.0 / self.control_hz
+        n = max(2, math.ceil(duration * self.control_hz))
+        budget = timeout_s if timeout_s is not None else duration * 3.0 + 3.0
+
+        self.last_move_info = {
+            "mode": "squeeze",
+            "stopped_early": False,
+            "reason": "completed",
+            "cap_ma": limit,
+            "currents": None,
+        }
+        started = time.monotonic()
+        peak_overall = 0
+        for i in range(1, n + 1):
+            ratio = i / n
+            point = [
+                self.joints[index].clamp(s0 + (d - s0) * ratio)
+                for index, (s0, d) in enumerate(zip(start, deep, strict=True))
+            ]
+            self._hand.set_all_active_joint_angles(point)
+            self.last_move_info["cycles"] = i
+            self._sleep(interval)
+            if i % every_n == 0:
+                currents = self.get_currents()
+                peak = max(currents, default=0)
+                peak_overall = max(peak_overall, peak)
+                self.last_move_info["currents"] = currents
+                actual = self.get_active_angles()
+                angle_error = max((abs(c - a) for c, a in zip(point, actual, strict=True)), default=0.0)
+                self.last_move_info["angle_error"] = round(angle_error, 4)
+                if peak >= limit:
+                    self.last_move_info.update(
+                        {"stopped_early": True, "reason": f"电流到限：{peak} mA ≥ {limit} mA"}
+                    )
+                    break
+                if angle_error >= self.contact_angle_error_rad:
+                    self.last_move_info.update(
+                        {
+                            "stopped_early": True,
+                            "reason": f"硬物阻挡：位置误差 {angle_error:.3f} rad",
+                        }
+                    )
+                    break
+            if time.monotonic() - started > budget:
+                raise SafetyError(f"squeeze_to_current 超时（预算 {budget:.1f}s）")
+
+        # 先把挤压阶段的信息存下来：后面的回退 move_to 会覆盖 last_move_info
+        squeeze_info = dict(self.last_move_info)
+        angles = self.get_active_angles()
+        squeeze_info["angles_at_stop"] = [round(float(v), 4) for v in angles]
+        if squeeze_info["stopped_early"] and back_off_rad > 0:
+            # 每个关节沿"回起点"方向退 back_off_rad（不超过它自己走过的距离）
+            relaxed = []
+            for index, (a, s0) in enumerate(zip(angles, start, strict=True)):
+                room = s0 - a
+                step = min(abs(room), back_off_rad)
+                relaxed.append(self.joints[index].clamp(a + math.copysign(step, room) if room else a))
+            self.move_to(relaxed, speed_scale=max(scale, 0.5))
+            angles = self.get_active_angles()
+
+        if hold_s > 0:
+            deadline = time.monotonic() + hold_s
+            while time.monotonic() < deadline:
+                self._hand.set_all_active_joint_angles(list(angles))
+                self._sleep(0.1)
+
+        currents = self.get_currents()
+        self.last_move_info = squeeze_info
+        return {
+            "angles": angles,
+            "currents": currents,
+            "peak_ma": max(peak_overall, max(currents, default=0)),
+            "contacted": bool(squeeze_info["stopped_early"]),
+            "reason": str(squeeze_info["reason"]),
+            "angles_at_stop": squeeze_info.get("angles_at_stop"),
+            "cap_ma": limit,
+        }
+
     def set_active_angles_safe(self, target_angles: Sequence[float]) -> list[float]:
         """按限位 + 单步限幅修正后下发一次目标角（单位：弧度）。"""
         self._require_initialized()

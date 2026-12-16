@@ -174,6 +174,18 @@ H/L 对调后 CAN 应答恢复，`check_hardware` 读满 10 关节。随后在 C
 
 复测：空夹 `contacted=False, completed`，角度误差 0.053 rad ✅ 不再误报。
 
+**又一个大坑：混控在本机不生效。** 连发 10 帧 `mix_control_by_pt`（位置改动明显、
+电流 300–400 mA），`get_all_joint_positions()` 一个 tick 都不变；返回的 `MixCtrl`
+`ctrl_mode=3` 但 `tgt_posi=0`，与下发值不符。官方 demo 同参数也无法驱动。
+→ 放弃混控，改为**「位置流送 + 电流监控 + 到限回退」**（`squeeze_to_current`），
+这条路真机验证有效：
+
+| 场景 | 结果 |
+| :--- | :--- |
+| 揉成团的手套 | 电流从 ~60 升到 **343 mA**（说明确实在挤压软物） |
+| 一包纸巾（限 250 mA） | 停在 **286 mA**，回退 0.03 rad 后保持电流 ~13 mA |
+| 空夹 pre_grasp | `contacted=False`，角度误差 0.053 rad，不误报 |
+
 ## 限制 / 风险
 
 - **USB 直连不适合精细操作**：控制频率实测量级 ~8 Hz，且回读会先回显指令值；

@@ -62,6 +62,10 @@ def parse_args() -> argparse.Namespace:
                         help="夹持保持电流 mA（默认取配置 grasp.hold_current_ma）")
     parser.add_argument("--contact-current", type=int, default=None,
                         help="接触判定电流 mA（默认取配置 grasp.contact_current_ma）")
+    parser.add_argument("--squeeze-current", type=int, default=None,
+                        help="软物体用：按该电流限力挤压（会用到 squeeze_to_current）")
+    parser.add_argument("--squeeze-extra", type=float, default=0.15,
+                        help="挤压时在姿态基础上再压的弧度（默认 0.15）")
     parser.add_argument("--position-only", action="store_true",
                         help="不用力位混合，只按位置闭合（旧行为，用于对照）")
     parser.add_argument("--result", default="ok", choices=["ok", "slip", "crush", "fail"],
@@ -129,7 +133,17 @@ def main() -> int:
             hand.move_to(get_pose(name), speed_scale=args.speed_scale)
             time.sleep(0.2)
 
-        if args.position_only:
+        if args.squeeze_current:
+            print(f"→ 电流限力挤压到 {pose_name}（限 {args.squeeze_current} mA）")
+            info = hand.squeeze_to_current(
+                get_pose(pose_name),
+                current_ma=args.squeeze_current,
+                speed_scale=args.speed_scale,
+                squeeze_extra_rad=args.squeeze_extra,
+                hold_s=0.4,
+            )
+            peak = int(info.get("peak_ma") or 0)
+        elif args.position_only:
             print(f"→ 位置闭合到 {pose_name}")
             hand.move_to(get_pose(pose_name), speed_scale=args.speed_scale)
             info = {"contacted": None, "reason": "position_only"}
@@ -173,6 +187,7 @@ def main() -> int:
                 "contact_current_ma": args.contact_current or hand.contact_current_ma,
                 "contacted": info.get("contacted"),
                 "peak_current_ma": peak,
+                "grasp_mode": "squeeze" if args.squeeze_current else ("position" if args.position_only else "contact"),
                 "final_angles": " ".join(f"{v:.3f}" for v in hand.get_active_angles()),
                 "result": result,
                 "notes": notes,

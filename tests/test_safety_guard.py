@@ -309,3 +309,30 @@ def test_contact_triggers_on_delta(make_hand):
     guard.move_to(target, speed_scale=1.0, stop_on_current_delta_ma=120)
     assert guard.last_move_info["stopped_early"] is True
     assert "增量" in guard.last_move_info["reason"]
+
+
+def test_squeeze_stops_when_current_reaches_cap(make_hand):
+    """软物体：电流达到上限 90% 就停，不硬顶。"""
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=600, hold_current_ma=200)
+    state = {"n": 0}
+
+    def _rising(_hand):
+        state["n"] += 1
+        return [min(600, 50 * state["n"]) for _ in range(10)]
+
+    fake.currents = _rising
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    info = guard.squeeze_to_current(target, current_ma=200, speed_scale=1.0)
+    assert info["contacted"] is True
+    assert info["cap_ma"] == 200
+    assert info["reason"].startswith("电流到限")
+    # 位置流送确实下发过（不是混控）
+    assert fake.commands
+
+
+def test_squeeze_clamps_current_to_max(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=300)
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    with pytest.warns(SafetyWarning):
+        info = guard.squeeze_to_current(target, current_ma=900, speed_scale=1.0)
+    assert info["cap_ma"] == 300

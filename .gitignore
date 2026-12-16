@@ -38,3 +38,6 @@ data/raw/
 
 # 参考仓库（scripts/fetch_references.sh 拉取）
 references/
+
+# 发布脚本生成的说明草稿
+.release-notes-*.md

@@ -8,9 +8,37 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VAULT="${1:-/mnt/h/我的云端硬盘/Obsidian_Vault/OY/Do be do be do/04-课题与项目/06_omnihand灵巧手开发}"
 
+# H: 是云盘，WSL 的 9p 挂载会偶发失效（"No such device"）。
+# 这时改用 Windows 侧 Copy-Item 写入，避免日志当天写不进库。
+PS="${PS:-/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe}"
 if [ ! -d "${VAULT}" ]; then
+    if [ -x "${PS}" ]; then
+        echo "⚠️ /mnt/h 未挂载，改用 Windows 侧写入：${VAULT}"
+        WIN="${VAULT/#\/mnt\/h/H:}"
+        WIN="${WIN//\//\\}"
+        copy_win() {
+            local src="$1" dst="$2"
+            local tmp="${TMPDIR:-/tmp}/obs_$$_$(basename "$dst")"
+            cp "$src" "$tmp"
+            "${PS}" -NoProfile -Command "\$d='$WIN\\$dst'; New-Item -ItemType Directory -Force -Path (Split-Path -Parent \$d) > \$null; Copy-Item -LiteralPath '$(wslpath -w "$tmp")' -Destination \$d -Force" >/dev/null
+        }
+        copy_win "${REPO_ROOT}/docs/worklogs/README.md" "工作日志\\README.md"
+        ( cd "${REPO_ROOT}/docs/worklogs"; find . -type f -name '*.md' ! -name README.md -print0 |
+          while IFS= read -r -d '' f; do
+              rel="${f#./}"; copy_win "${f}" "工作日志\\${rel//\//\\}"
+          done )
+        copy_win "${REPO_ROOT}/docs/demos.md" "规划\\项目排期与Demo分工.md"
+        copy_win "${REPO_ROOT}/docs/readiness.md" "规划\\上机就绪清单.md"
+        copy_win "${REPO_ROOT}/docs/GIT_WORKFLOW.md" "规划\\Git协作规范.md"
+        copy_win "${REPO_ROOT}/docs/todos/lead.md" "规划\\负责人待办.md"
+        copy_win "${REPO_ROOT}/docs/first_power_on.md" "规划\\首次上电与接线.md"
+        copy_win "${REPO_ROOT}/docs/sdk_install.md" "规划\\官方SDK安装.md"
+        echo "✅ 已通过 Windows 写入（索引未更新，挂载恢复后再跑一次本脚本即可）"
+        exit 0
+    fi
     echo "❌ 找不到 Obsidian 目录：${VAULT}" >&2
-    echo "   请确认 H: 盘已挂载（/mnt/h），或把目标目录作为第一个参数传入。" >&2
+    echo "   修复：sudo umount /mnt/h && sudo mount -t drvfs H: /mnt/h" >&2
+    echo "   或把目标目录作为第一个参数传入。" >&2
     exit 1
 fi
 

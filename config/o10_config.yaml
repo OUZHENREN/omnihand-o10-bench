@@ -20,3 +20,6 @@ safety:
   control_hz: 50.0        # 控制循环频率（Hz），move_to 的插值周期由此决定
   speed_scale: 1.0        # 速度放缩系数：1.0 = 名义速度上限；实测跟手后可适当调大
   max_joint_speed_rad_s: 2.0  # 名义关节速度上限（由官方“最小开合时间 0.7s”推算，保守取整）
+  # 两条指令的最小间隔（秒）。USB 直连实测高频下发会丢指令（约 2/3 被丢弃），
+  # 过渡期设 0.12；切到 CAN-FD 后可改为 0（按 control_hz 跑）。
+  min_command_interval: 0.12

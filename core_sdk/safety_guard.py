@@ -46,6 +46,9 @@ SUPPORTED_CONNECTIONS = frozenset({"socketcan", "zlgcan", "usb"})
 
 # move_to 的停滞判定：连续这么久没有推进就认为卡住（比单纯等超时更早止损）
 STALL_TIMEOUT = 2.0
+STALL_PROGRESS_EPS = 0.02   # 视为"有推进"的最小弧度改善
+STALL_MIN_REMAINING = 0.08  # 残差小于这个值时不判卡住（收尾阶段）
+
 
 
 class SafetyError(RuntimeError):
@@ -74,6 +77,7 @@ class SafeOmniHand:
         canfd_device_id: int = 0,
         canfd_channel_id: int = 0,
         uart_port: str = "/dev/ttyACM0",
+        min_command_interval: float = 0.0,
         hand: object | None = None,
         sleep: Callable[[float], None] | None = None,
     ) -> None:
@@ -103,6 +107,9 @@ class SafeOmniHand:
         self.canfd_device_id = int(canfd_device_id)
         self.canfd_channel_id = int(canfd_channel_id)
         self.uart_port = str(uart_port)
+        # 两条指令之间的最小间隔（s）。USB 串口实测高频下发会丢指令（约 2/3 被丢弃），
+        # 因此过渡期用 0.12s；CAN-FD 链路可设为 0 或 0.02。
+        self.min_command_interval = float(min_command_interval)
         self._sleep = sleep if sleep is not None else time.sleep
         self._initialized = False
 
@@ -166,6 +173,7 @@ class SafeOmniHand:
             canfd_device_id=cfg.get("canfd_device_id", 0),
             canfd_channel_id=cfg.get("canfd_channel_id", 0),
             uart_port=cfg.get("uart_port", "/dev/ttyACM0"),
+            min_command_interval=safety.get("min_command_interval", 0.0),
         )
 
     # -------------------------------------------------------------- 只读接口
@@ -281,7 +289,10 @@ class SafeOmniHand:
             raise ValueError(f"speed_scale 必须为正数，收到 {speed_scale!r}")
 
         dt = 1.0 / self.control_hz
-        per_cycle = self.max_joint_speed_rad_s * scale * dt
+        # 指令间隔取"控制周期"与"设备最小接受间隔"的较大者；每周期步长按实际间隔换算，
+        # 这样限速仍然是 speed_scale × 名义速度，不会因为降频而变慢。
+        interval = max(dt, self.min_command_interval)
+        per_cycle = self.max_joint_speed_rad_s * scale * interval
         step_limits = [min(per_cycle, self.max_step_rad)] * self.NUM_ACTIVE_JOINTS
 
         start = self.get_active_angles()
@@ -291,7 +302,7 @@ class SafeOmniHand:
         )
         # 预算按"指令周期 × 余量"给：真机伺服有跟随滞后，按标称 dt 算会偏紧
         # （首次 USB 直连实测：39 个指令周期实际用了 6 s+）。
-        budget = timeout_s if timeout_s is not None else planned_cycles * dt * 5.0 + 5.0
+        budget = timeout_s if timeout_s is not None else planned_cycles * interval * 5.0 + 5.0
         started = time.monotonic()
         deadline = started + budget
 
@@ -315,18 +326,20 @@ class SafeOmniHand:
                 else:
                     commands.append(cur + math.copysign(limit, diff))
                     reached = False
-                    remaining = max(remaining, abs(diff) / limit)
+                    remaining = max(remaining, abs(diff))  # 用弧度而不是"周期数"，便于设绝对阈值
 
             self._hand.set_all_active_joint_angles(commands)
+            self._sleep(interval)
             now = time.monotonic()
             if reached:
                 return commands
 
-            # 进度跟踪：连续 2 s 没有明显推进，说明卡住/未跟随，早停下来比等到超时好
-            if remaining < best_remaining - 0.5:
+            # 进度跟踪：只有"还有明显距离"且连续 2 s 没有推进才算卡住。
+            # 收尾阶段（残差 < STALL_MIN_REMAINING）本来就不会有大推进，不能误判。
+            if remaining < best_remaining - STALL_PROGRESS_EPS:
                 best_remaining = remaining
                 last_progress = now
-            elif now - last_progress > STALL_TIMEOUT:
+            elif remaining > STALL_MIN_REMAINING and now - last_progress > STALL_TIMEOUT:
                 raise SafetyError(
                     f"move_to 停滞（{STALL_TIMEOUT:.0f}s 无推进）：关节可能被卡住或未按指令跟随，"
                     "请立即检查手周围是否有阻挡，并断电排查。"

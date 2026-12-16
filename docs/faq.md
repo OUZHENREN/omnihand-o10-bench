@@ -14,3 +14,4 @@
 | 10 | `pandas` 装不上 / 装了巨大 torch | `--index-url` 全局覆盖了源 | 先 `pip install --index-url .../cpu torch`，再装其它（见 bootstrap.sh） |
 | 11 | `/mnt/h` 掉挂载（同步 Obsidian 失败） | 云盘客户端重连导致 drvfs 失效 | `sudo umount /mnt/h && sudo mount -t drvfs H: /mnt/h`，或直接跑 `./scripts/sync_obsidian.sh`（有 Windows 兜底） |
 | 12 | 命令总要输 sudo 密码 | 没做一次性授权 | `sudo ./scripts/setup_permissions.sh`（venv 的 python 是软链，需对真实解释器 setcap） |
+| 13 | 私有仓库里规则集提示"不会强制执行" | GitHub 免费账户不支持私有仓库分支保护 | 学生可申请 GitHub Student Pack 免费升 Pro；或改回 public；或装本地钩子 `./scripts/install_git_hooks.sh` |

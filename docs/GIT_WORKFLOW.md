@@ -184,3 +184,28 @@ git push -u origin feat/gaoyuan/demo1-poses
 - PR 描述必须写"怎么验证的"（命令 + 结果）；
 - 禁止 `push -f` 到 main 或别人的分支；
 - `core_sdk/`、`config/o10_config.yaml`、`docs/` 只有负责人改（见 `.github/CODEOWNERS`）。
+
+
+---
+
+## 7. 仓库可见性与保护（2026-12-16）
+
+**GitHub 免费账户的私有仓库不会强制执行规则集**（页面会提示"迁移到团队账户前不会强制执行"）。
+三种选择：
+
+| 方案 | 成本 | 结果 |
+| :--- | :--- | :--- |
+| 申请 GitHub Student Pack → 升级 Pro | 0 元（学生） | 私有仓库也能强制 main 保护 |
+| 仓库改回 public（先清理姓名/学校/序列号） | 0 元 | 规则集生效、Actions 分钟不限 |
+| 保持 private 免费 | 0 元 | 平台不强制 → 靠**本地钩子 + 约定** |
+
+**本地兜底（必做）**：
+
+```bash
+./scripts/install_git_hooks.sh
+```
+
+它装一个 `pre-push` 钩子：**直接 push `main` 会被拒绝**；负责人确需强推时用
+`ALLOW_MAIN_PUSH=1 git push origin main`。`bootstrap.sh` 会自动安装。
+
+另外：**私有仓库消耗 Actions 分钟数**（免费 2000 分钟/月），公开仓库不限；CI 频繁时注意额度。

@@ -116,7 +116,7 @@ def test_move_to_times_out_when_joint_never_moves():
             self.commands.append(list(angles))
 
     stuck = StuckHand()
-    hand = SafeOmniHand(hand=stuck, sleep=lambda _s: None, control_hz=100.0)
+    hand = SafeOmniHand(hand=stuck, sleep=lambda _s: None, control_hz=100.0, trajectory_mode="closed_loop")
     hand.init()
 
     with pytest.raises(SafetyError, match="超时"):
@@ -172,3 +172,49 @@ def test_usb_connection_calls_usb_factory(monkeypatch):
 def test_socketcan_is_the_default_connection(make_hand):
     hand, _fake = make_hand()
     assert hand.connection == "socketcan"
+
+
+def test_move_to_stream_sends_full_trajectory_and_lands(make_hand):
+    """stream 模式：定频流送插值轨迹、逐点限位，末端到达目标。"""
+    guard, fake = make_hand(angles=[0.0] * 10, trajectory_mode="stream")
+    target = [0.0, 0.0, 0.4, 0.0, 0.5, 0.5, 0.0, 0.5, 0.0, 0.5]
+    guard.move_to(target, speed_scale=1.0)
+
+    assert len(fake.commands) >= 5
+    assert fake.commands[-1] == pytest.approx(target, abs=1e-6)
+
+    previous = [0.0] * 10
+    max_step = 0.0
+    for command in fake.commands:
+        for a, b in zip(previous, command, strict=True):
+            max_step = max(max_step, abs(b - a))
+        previous = command
+    assert max_step <= guard.max_step_rad + 1e-9
+
+
+def test_move_to_stream_clips_to_limits(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, trajectory_mode="stream")
+    guard.move_to([5.0] * 10, speed_scale=2.0)
+    upper = [joint.upper for joint in guard.joints]
+    assert fake.commands[-1] == pytest.approx(upper, abs=1e-6)
+    assert all(cmd <= up + 1e-9 for cmd, up in zip(fake.commands[-1], upper, strict=True))
+
+
+def test_move_to_stream_noop_when_already_there(make_hand):
+    pose = [0.0, 0.0, 0.4, 0.0, 0.5, 0.5, 0.0, 0.5, 0.0, 0.5]
+    guard, fake = make_hand(angles=pose, trajectory_mode="stream")
+    guard.move_to(pose)
+    assert fake.commands == []
+
+
+def test_move_to_closed_loop_still_available(make_hand):
+    target = [0.0, 0.0, 0.3, 0.0, 0.3, 0.3, 0.0, 0.3, 0.0, 0.3]
+    guard, fake = make_hand(angles=[0.0] * 10, trajectory_mode="closed_loop")
+    guard.move_to(target, speed_scale=1.0)
+    assert fake.commands[-1] == pytest.approx(target, abs=1e-6)
+
+
+def test_move_to_rejects_unknown_mode(make_hand):
+    guard, _fake = make_hand(angles=[0.0] * 10)
+    with pytest.raises(ValueError, match="trajectory_mode|mode"):
+        guard.move_to([0.1] * 10, mode="turbo")

@@ -20,8 +20,10 @@ safety:
   control_hz: 50.0        # 控制循环频率（Hz），move_to 的插值周期由此决定
   speed_scale: 1.0        # 速度放缩系数：1.0 = 名义速度上限；实测跟手后可适当调大
   max_joint_speed_rad_s: 2.0  # 名义关节速度上限（由官方“最小开合时间 0.7s”推算，保守取整）
-  # 两条指令的最小间隔（秒）。2026-12-16 实测（USB 与 CAN-FD 结论一致）：
-  #   0.02s(50Hz) → 指令被丢弃，表现"怎么发都不动"（停滞保护会停住）
-  #   0.06s       → 可用，闭合 1.57s / 张开 1.07s
-  #   0.12s       → 可用且最快，闭合 0.70s / 张开 0.70s（当前采用）
+  # 两条指令的最小间隔（秒）。仅在 trajectory_mode=closed_loop 时生效。
+  # 2026-12-16 实测：stream 模式（默认）在 50Hz 下稳定；closed_loop 高频时会被
+  # "读反馈往返"拖到 ~8Hz，故 closed_loop 时保留 0.12 作为保护。
   min_command_interval: 0.12
+  # 轨迹下发方式：stream（默认，开环定频流送，实测 46Hz 可用）
+  #              closed_loop（每周期读反馈，高频下会被拖慢/停滞）
+  trajectory_mode: stream

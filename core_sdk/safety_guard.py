@@ -78,6 +78,7 @@ class SafeOmniHand:
         canfd_channel_id: int = 0,
         uart_port: str = "/dev/ttyACM0",
         min_command_interval: float = 0.0,
+        trajectory_mode: str = "stream",
         hand: object | None = None,
         sleep: Callable[[float], None] | None = None,
     ) -> None:
@@ -110,6 +111,13 @@ class SafeOmniHand:
         # 两条指令之间的最小间隔（s）。USB 串口实测高频下发会丢指令（约 2/3 被丢弃），
         # 因此过渡期用 0.12s；CAN-FD 链路可设为 0 或 0.02。
         self.min_command_interval = float(min_command_interval)
+        # 轨迹下发方式（2026-12-16 真机实测结论）：
+        #   stream      —— 一次读起点，按 control_hz 开环流送插值轨迹（默认，实测 46Hz 可用，
+        #                  0.94 rad 用 0.25s 走完，末端误差 0.02 rad）
+        #   closed_loop —— 每周期读反馈再下发（旧实现；高频下会因读回往返被拖慢甚至停滞）
+        if trajectory_mode not in ("stream", "closed_loop"):
+            raise ValueError(f"trajectory_mode 只能是 stream / closed_loop，收到 {trajectory_mode!r}")
+        self.trajectory_mode = trajectory_mode
         self._sleep = sleep if sleep is not None else time.sleep
         self._initialized = False
 
@@ -174,6 +182,7 @@ class SafeOmniHand:
             canfd_channel_id=cfg.get("canfd_channel_id", 0),
             uart_port=cfg.get("uart_port", "/dev/ttyACM0"),
             min_command_interval=safety.get("min_command_interval", 0.0),
+            trajectory_mode=safety.get("trajectory_mode", "stream"),
         )
 
     # -------------------------------------------------------------- 只读接口
@@ -274,13 +283,90 @@ class SafeOmniHand:
         target_angles: Sequence[float],
         speed_scale: float | None = None,
         timeout_s: float | None = None,
+        mode: str | None = None,
     ) -> list[float]:
-        """闭环限速移动到目标角：每周期增量 ≤ 名义速度 × 周期，且 ≤ max_step_rad。
+        """限速移动到目标角（默认走轨迹流送，见 ``trajectory_mode``）。
 
-        与“一次性插值下发”相比，闭环版本以读回角度为准，真机滞后时会自动慢下来，
-        不会把目标越甩越远。``speed_scale`` 用于在实测确认后整体放缩速度（默认取配置值）。
-        每周期增量 = min(max_joint_speed_rad_s × speed_scale × dt, max_step_rad)。
+        stream 模式：读一次起点 → 按 ``control_hz`` 定频下发插值轨迹 → 末端读回校验。
+        真机实测（2026-12-16，CAN-FD）：46 Hz 稳定，0.94 rad 用 0.25 s 走完，末端误差 0.02 rad。
+
+        closed_loop 模式：每周期读反馈再下发，滞后时会自动减速，但高频下会被读回往返拖慢。
         """
+        self._require_initialized()
+        chosen = self.trajectory_mode if mode is None else str(mode)
+        if chosen not in ("stream", "closed_loop"):
+            raise ValueError(f"mode 只能是 stream / closed_loop，收到 {mode!r}")
+        if chosen == "stream":
+            return self._move_to_stream(target_angles, speed_scale, timeout_s)
+        return self._move_to_closed_loop(target_angles, speed_scale, timeout_s)
+
+    def _move_to_stream(
+        self,
+        target_angles: Sequence[float],
+        speed_scale: float | None,
+        timeout_s: float | None,
+    ) -> list[float]:
+        """开环流送插值轨迹：定频下发，逐点过限位，末端读回校验。"""
+        target = self._validate_target(target_angles)
+        scale = self.speed_scale if speed_scale is None else float(speed_scale)
+        if not math.isfinite(scale) or scale <= 0:
+            raise ValueError(f"speed_scale 必须为正数，收到 {speed_scale!r}")
+
+        start = self.get_active_angles()
+        if len(start) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(
+                f"读回主动关节数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(start)}。"
+            )
+
+        speed = self.max_joint_speed_rad_s * scale
+        distance = max((abs(t - s) for s, t in zip(start, target, strict=True)), default=0.0)
+        if distance <= 1e-6:
+            return list(start)
+
+        duration = distance / speed
+        # 单步不得超过 max_step_rad（防止 speed_scale 被调得过大时一步跳太远）
+        min_n = math.ceil(distance / self.max_step_rad)
+        n = max(2, min_n, math.ceil(duration * self.control_hz))
+        interval = duration / n if duration > 0 else 1.0 / self.control_hz
+        budget = timeout_s if timeout_s is not None else duration * 3.0 + 2.0
+
+        started = time.monotonic()
+        last_command: list[float] = []
+        for i in range(1, n + 1):
+            ratio = i / n
+            point = []
+            for index, (s, t) in enumerate(zip(start, target, strict=True)):
+                value = s + (t - s) * ratio
+                clamp = self.joints[index].clamp(value)
+                point.append(clamp)
+            self._hand.set_all_active_joint_angles(point)
+            last_command = point
+            self._sleep(interval)
+            if time.monotonic() - started > budget:
+                raise SafetyError(
+                    f"move_to(stream) 超时（预算 {budget:.1f}s）：轨迹没能在预期时间内下发完。"
+                )
+
+        # 末端校验：给伺服一点时间跟到位，再读一次
+        self._sleep(max(0.15, interval * 2))
+        final = self.get_active_angles()
+        error = max((abs(f - t) for f, t in zip(final, target, strict=True)), default=0.0)
+        if error > max(0.10, 2 * self.max_step_rad):
+            warnings.warn(
+                f"move_to(stream) 末端误差偏大：{error:.3f} rad，可能被阻挡或负载过重。"
+                f"读回 {[round(x, 3) for x in final]}",
+                SafetyWarning,
+                stacklevel=2,
+            )
+        return last_command
+
+    def _move_to_closed_loop(
+        self,
+        target_angles: Sequence[float],
+        speed_scale: float | None = None,
+        timeout_s: float | None = None,
+    ) -> list[float]:
+        """闭环限速移动：每周期增量 ≤ 名义速度 × 周期，且 ≤ max_step_rad。"""
         self._require_initialized()
         target = self._validate_target(target_angles)
 

@@ -256,8 +256,8 @@ def test_stream_stops_early_on_current(make_hand):
 
 
 def test_close_until_contact_holds_after_contact(make_hand):
-    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=500,
-                            contact_current_ma=150, hold_current_ma=220)
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=900,
+                            contact_current_ma=300, contact_delta_ma=120, hold_current_ma=220)
     fake.currents = [400] * 10
     target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
     info = guard.close_until_contact(target, speed_scale=1.0)
@@ -278,3 +278,34 @@ def test_angles_to_encoders_roundtrip(make_hand):
     assert len(enc) == 10 and all(0 <= v <= 4096 for v in enc)
     back = guard.encoders_to_angles(enc)
     assert back == pytest.approx([0.0] * 10, abs=0.02)
+
+
+def test_contact_uses_delta_not_absolute(make_hand):
+    """空载基线上百 mA 但没上升时，不应误判接触。"""
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=900,
+                            contact_current_ma=300, contact_delta_ma=120)
+
+    def _flat(_hand):
+        return [190] * 10  # 一直 190 mA，低于 300 绝对阈值，且无增量
+
+    fake.currents = _flat
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    guard.move_to(target, speed_scale=1.0, stop_on_current_ma=300, stop_on_current_delta_ma=120)
+    assert guard.last_move_info["stopped_early"] is False
+    assert guard.last_move_info["reason"] == "completed"
+
+
+def test_contact_triggers_on_delta(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=900,
+                            contact_current_ma=300, contact_delta_ma=120)
+    state = {"n": 0}
+
+    def _rising(_hand):
+        state["n"] += 1
+        return [190 + 20 * state["n"]] * 10  # 每次读都涨 20 mA
+
+    fake.currents = _rising
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    guard.move_to(target, speed_scale=1.0, stop_on_current_delta_ma=120)
+    assert guard.last_move_info["stopped_early"] is True
+    assert "增量" in guard.last_move_info["reason"]

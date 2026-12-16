@@ -49,7 +49,9 @@ STALL_TIMEOUT = 2.0
 
 # 力/电流相关默认值（毫安）。O10 的电流接口单位是 mA，合法范围 0–1000。
 DEFAULT_GRASP_MAX_CURRENT_MA = 600
-DEFAULT_CONTACT_CURRENT_MA = 150
+DEFAULT_CONTACT_CURRENT_MA = 300   # 绝对阈值（兜底）
+DEFAULT_CONTACT_DELTA_MA = 250     # 相对基线增量（辅助判据；空夹本身也会升到 ~200 mA）
+DEFAULT_CONTACT_ANGLE_ERROR_RAD = 0.12  # 位置误差判据：指令走了但实际跟不上 = 被挡住
 DEFAULT_HOLD_CURRENT_MA = 200
 STALL_PROGRESS_EPS = 0.02   # 视为"有推进"的最小弧度改善
 STALL_MIN_REMAINING = 0.08  # 残差小于这个值时不判卡住（收尾阶段）
@@ -86,6 +88,8 @@ class SafeOmniHand:
         trajectory_mode: str = "stream",
         grasp_max_current_ma: int = DEFAULT_GRASP_MAX_CURRENT_MA,
         contact_current_ma: int = DEFAULT_CONTACT_CURRENT_MA,
+        contact_delta_ma: int = DEFAULT_CONTACT_DELTA_MA,
+        contact_angle_error_rad: float = DEFAULT_CONTACT_ANGLE_ERROR_RAD,
         hold_current_ma: int = DEFAULT_HOLD_CURRENT_MA,
         feedback_every_n: int = 5,
         hand: object | None = None,
@@ -130,11 +134,14 @@ class SafeOmniHand:
         # 电流/力相关（单位 mA；0–1000，硬上限 1000）
         self.grasp_max_current_ma = int(grasp_max_current_ma)
         self.contact_current_ma = int(contact_current_ma)
+        self.contact_delta_ma = int(contact_delta_ma)
+        self.contact_angle_error_rad = float(contact_angle_error_rad)
         self.hold_current_ma = int(hold_current_ma)
         if not 0 < self.grasp_max_current_ma <= 1000:
             raise ValueError(f"grasp_max_current_ma 必须在 1–1000 之间，收到 {grasp_max_current_ma!r}")
         for name, value in (
             ("contact_current_ma", self.contact_current_ma),
+            ("contact_delta_ma", self.contact_delta_ma),
             ("hold_current_ma", self.hold_current_ma),
         ):
             if not 0 <= value <= self.grasp_max_current_ma:
@@ -213,6 +220,10 @@ class SafeOmniHand:
             trajectory_mode=safety.get("trajectory_mode", "stream"),
             grasp_max_current_ma=grasp.get("max_current_ma", DEFAULT_GRASP_MAX_CURRENT_MA),
             contact_current_ma=grasp.get("contact_current_ma", DEFAULT_CONTACT_CURRENT_MA),
+            contact_delta_ma=grasp.get("contact_delta_ma", DEFAULT_CONTACT_DELTA_MA),
+            contact_angle_error_rad=grasp.get(
+                "contact_angle_error_rad", DEFAULT_CONTACT_ANGLE_ERROR_RAD
+            ),
             hold_current_ma=grasp.get("hold_current_ma", DEFAULT_HOLD_CURRENT_MA),
             feedback_every_n=grasp.get("feedback_every_n", 5),
         )
@@ -381,6 +392,8 @@ class SafeOmniHand:
         target_angles: Sequence[float],
         speed_scale: float | None = None,
         contact_current_ma: int | None = None,
+        contact_delta_ma: int | None = None,
+        contact_angle_error_rad: float | None = None,
         hold_current_ma: int | None = None,
         timeout_s: float | None = None,
     ) -> dict[str, object]:
@@ -390,6 +403,12 @@ class SafeOmniHand:
         即判定接触，立刻停止闭合并转入 ``hold_with_current``。
         """
         threshold = self.contact_current_ma if contact_current_ma is None else int(contact_current_ma)
+        delta = self.contact_delta_ma if contact_delta_ma is None else int(contact_delta_ma)
+        angle_error = (
+            self.contact_angle_error_rad
+            if contact_angle_error_rad is None
+            else float(contact_angle_error_rad)
+        )
         hold = self.hold_current_ma if hold_current_ma is None else int(hold_current_ma)
         if threshold > self.grasp_max_current_ma:
             raise ValueError(
@@ -401,6 +420,8 @@ class SafeOmniHand:
             speed_scale=speed_scale,
             timeout_s=timeout_s,
             stop_on_current_ma=threshold,
+            stop_on_current_delta_ma=delta,
+            stop_on_angle_error_rad=angle_error,
         )
         info = dict(self.last_move_info)
         angles = self.get_active_angles()
@@ -450,6 +471,8 @@ class SafeOmniHand:
         timeout_s: float | None = None,
         mode: str | None = None,
         stop_on_current_ma: int | None = None,
+        stop_on_current_delta_ma: int | None = None,
+        stop_on_angle_error_rad: float | None = None,
         feedback_every_n: int | None = None,
     ) -> list[float]:
         """限速移动到目标角（默认走轨迹流送，见 ``trajectory_mode``）。
@@ -469,6 +492,8 @@ class SafeOmniHand:
                 speed_scale,
                 timeout_s,
                 stop_on_current_ma=stop_on_current_ma,
+                stop_on_current_delta_ma=stop_on_current_delta_ma,
+                stop_on_angle_error_rad=stop_on_angle_error_rad,
                 feedback_every_n=feedback_every_n,
             )
         return self._move_to_closed_loop(target_angles, speed_scale, timeout_s)
@@ -480,6 +505,8 @@ class SafeOmniHand:
         timeout_s: float | None,
         *,
         stop_on_current_ma: int | None = None,
+        stop_on_current_delta_ma: int | None = None,
+        stop_on_angle_error_rad: float | None = None,
         feedback_every_n: int | None = None,
     ) -> list[float]:
         """开环流送插值轨迹：定频下发，逐点过限位，末端读回校验。"""
@@ -507,12 +534,19 @@ class SafeOmniHand:
         budget = timeout_s if timeout_s is not None else duration * 3.0 + 2.0
 
         every_n = max(1, int(feedback_every_n if feedback_every_n is not None else self.feedback_every_n))
+        watch = (
+            stop_on_current_ma is not None
+            or stop_on_current_delta_ma is not None
+            or stop_on_angle_error_rad is not None
+        )
+        baseline = self.get_currents() if watch else None
         self.last_move_info = {
             "mode": "stream",
             "stopped_early": False,
             "reason": "completed",
             "cycles": 0,
-            "currents": list(self.get_currents()) if stop_on_current_ma is not None else None,
+            "baseline_currents": baseline,
+            "currents": baseline,
         }
 
         started = time.monotonic()
@@ -530,17 +564,31 @@ class SafeOmniHand:
             self._sleep(interval)
 
             # 中途轻量反馈：每 every_n 个周期读一次电流，用于接触检测/提前停止
-            if stop_on_current_ma is not None and i % every_n == 0:
+            if watch and i % every_n == 0:
                 currents = self.get_currents()
                 self.last_move_info["currents"] = currents
                 peak = max(currents, default=0)
-                if peak >= stop_on_current_ma:
-                    self.last_move_info.update(
-                        {
-                            "stopped_early": True,
-                            "reason": f"contact: {peak} mA ≥ {stop_on_current_ma} mA",
-                        }
-                    )
+                delta = max(
+                    (c - b for c, b in zip(currents, baseline or [0] * len(currents), strict=True)),
+                    default=0,
+                )
+                self.last_move_info["current_delta"] = delta
+                actual = self.get_active_angles()
+                angle_error = max(
+                    (abs(c - a) for c, a in zip(point, actual, strict=True)), default=0.0
+                )
+                self.last_move_info["angle_error"] = round(angle_error, 4)
+                hit_abs = stop_on_current_ma is not None and peak >= stop_on_current_ma
+                hit_delta = stop_on_current_delta_ma is not None and delta >= stop_on_current_delta_ma
+                hit_angle = stop_on_angle_error_rad is not None and angle_error >= stop_on_angle_error_rad
+                if hit_abs or hit_delta or hit_angle:
+                    if hit_angle:
+                        reason = f"contact: 位置误差 {angle_error:.3f} rad ≥ {stop_on_angle_error_rad} rad"
+                    elif hit_delta:
+                        reason = f"contact: 电流增量 +{delta} mA ≥ {stop_on_current_delta_ma} mA"
+                    else:
+                        reason = f"contact: 电流 {peak} mA ≥ {stop_on_current_ma} mA"
+                    self.last_move_info.update({"stopped_early": True, "reason": reason})
                     return last_command
 
             if time.monotonic() - started > budget:

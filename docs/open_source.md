@@ -55,7 +55,7 @@
 > 我们是"相机固定 + 桌面 tag"的简化场景，标定用 OpenCV 棋盘格即可；
 > easy_handeye2 留作以后上机械臂时参考。
 
-### Demo 3：手内转棱柱（暂停中）
+### Demo 3：手内转棱柱（仿真进行中）
 
 | 仓库 | 地址 | 能借什么 | 许可证 |
 | :--- | :--- | :--- | :--- |
@@ -106,8 +106,8 @@
 - [x] `sim/load_model.py` 直接用官方 MJCF
 - [x] Demo 1 姿态/限速借用 SDK demo 的控制方式
 - [ ] Demo 1 加夹持力时复用 `demo_mix_ctrl_pos_torque.py`（未开始）
-- [ ] Demo 2 标定参考 easy_handeye2 的流程（暂停中）
-- [ ] Demo 3 启动前评估 IsaacGymEnvs / ManiSkill（暂停中）
+- [ ] Demo 2 标定参考 easy_handeye2 的流程（W3 启动）
+- [ ] Demo 3 仿真栈评估：优先 MuJoCo+SB3，IsaacGymEnvs/ManiSkill 备选
 
 ## 5. 补充清单（2026-12-16 复扫，仿真/视觉专用）
 

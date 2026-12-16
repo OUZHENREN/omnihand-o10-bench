@@ -49,6 +49,9 @@ jobs:
       - name: Markdown relative links
         run: python3 scripts/check_md_links.py
 
+      - name: Project manifest / index consistency
+        run: python3 scripts/doc_index.py --check
+
       - name: Static model check (no MuJoCo needed)
         run: python3 sim/load_model.py --static
 

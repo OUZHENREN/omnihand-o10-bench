@@ -1,7 +1,7 @@
 # omnihand-o10-bench
 
 智元 **OmniHand 2025（O10）右手**桌面固定工位专项仓库。
-**正式工作 2026-12-14（周一）开始**，项目周期 2026-12-11 ~ 2027-01-11（12.11–12.13 为环境准备期）。
+项目周期 2026-12-11 ~ 2027-01-11；**环境已于 12.16 打通**，12.17 起进入 W1（详见 [docs/index.md](docs/index.md)）。
 
 ## 机型与边界
 - **实物**：OmniHand 2025（O10），**右手**，**标准（非触觉）版**；10 主动 + 6 被动自由度，24V DC。
@@ -129,5 +129,7 @@ python3 sim/train_smoke.py             # 仿真训练冒烟（MuJoCo+SB3）
 ./scripts/export_env.sh [--wheels]     # 导出环境，便于迁移
 ```
 
-文档：[交接单](docs/handover.md) · [常见坑](docs/faq.md) · [安全审计](docs/safety_audit.md) ·
+**总入口**：[项目总览 docs/index.md](docs/index.md)（文档台账/脚本清单/阶段状态，自动生成）
+
+文档：[开工手册](docs/kickoff.md) · [交接单](docs/handover.md) · [常见坑](docs/faq.md) · [安全审计](docs/safety_audit.md) ·
 [仿真环境](docs/sim_setup_wsl.md) · [技术栈](docs/tech_stack.md) · [抓取力控](docs/grasp_control.md)

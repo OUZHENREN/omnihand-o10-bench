@@ -96,6 +96,7 @@ class SafeOmniHand:
         max_temperature_rise_c: int = DEFAULT_MAX_TEMPERATURE_RISE_C,
         hold_current_ma: int = DEFAULT_HOLD_CURRENT_MA,
         feedback_every_n: int = 5,
+        solver: object | None = None,
         hand: object | None = None,
         sleep: Callable[[float], None] | None = None,
     ) -> None:
@@ -156,7 +157,8 @@ class SafeOmniHand:
                     f"{name} 必须在 0–{self.grasp_max_current_ma} 之间（不得大于 grasp_max_current_ma），收到 {value!r}"
                 )
         self.feedback_every_n = max(1, int(feedback_every_n))
-        self._solver_obj: object | None = None
+        # 可注入假 solver：单元测试/CI 不需要安装官方 SDK
+        self._solver_obj: object | None = solver
         # 最近一次动作的附加信息（是否因接触提前停止等）
         self.last_move_info: dict[str, object] = {}
         self._sleep = sleep if sleep is not None else time.sleep

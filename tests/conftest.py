@@ -7,6 +7,18 @@ import pytest
 from core_sdk import SafeOmniHand
 
 
+class FakeSolver:
+    """假 Solver：角度(rad) ↔ 电机 ticks 的线性映射，供无 SDK 的单元测试使用。"""
+
+    SCALE = 1000.0
+
+    def active_joint_pos_to_actuator_input(self, angles):
+        return [int(round(float(a) * self.SCALE)) for a in angles]
+
+    def actuator_input_to_active_joint_pos(self, ticks):
+        return [float(t) / self.SCALE for t in ticks]
+
+
 class FakeErrorReport:
     """模拟 JointMotorErrorReport 的布尔标志。"""
 
@@ -77,6 +89,7 @@ def make_hand():
         params = dict(
             hand_type=side,
             hand=fake,
+            solver=FakeSolver(),
             sleep=lambda _seconds: None,
             control_hz=100.0,
             max_step_rad=0.15,

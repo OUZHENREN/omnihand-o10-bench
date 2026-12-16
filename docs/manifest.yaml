@@ -1,0 +1,80 @@
+# 项目文档/脚本台账（唯一事实来源）
+# 改完运行：python3 scripts/doc_index.py --write   生成 docs/index.md
+# 校验：python3 scripts/doc_index.py --check       （CI 会跑）
+#
+# owner: lead | gaoyuan | fenglianpeng
+# audience: 谁需要读
+
+stages:
+  - { id: P0, name: 环境与链路, status: done, detail: CAN-FD 1M/5M、力控、免密、渲染 }
+  - { id: P1, name: Demo 1 抓取, status: doing, detail: 4 类物体 ≥90%，高源主责 }
+  - { id: P2, name: Demo 2 视觉, status: pending, detail: 相机标定 + AprilTag + 上机，lead 主责 }
+  - { id: P3, name: Demo 3 手内转, status: pending, detail: 仿真 ≥90°，真机加分，冯主责 }
+  - { id: P4, name: 交付, status: pending, detail: 视频 + 报告 + 彩排（1.11 前） }
+
+people:
+  - { id: lead, name: 负责人, slot: 统筹, scope: 架构 / CI / 文档 / 评审 / Demo 2 }
+  - { id: gaoyuan, name: 高源, slot: "09:00–13:00 真机", scope: Demo 1 真机 / 标定 / 底座 CAD }
+  - { id: fenglianpeng, name: 冯连鹏, slot: "14:00–18:00 真机，其余仿真", scope: MuJoCo / Demo 3 / 关节映射 }
+
+docs:
+  - { path: docs/index.md,            title: 项目总览（自动生成）, owner: lead, audience: [all], when: 随时, note: 唯一入口，不要手改 }
+  - { path: docs/decisions.md,        title: 决策台账（ADR）,     owner: lead, audience: [all], when: 有争议/改方案时, note: D1-D8 结论与依据 }
+  - { path: docs/README.md,           title: 旧文档入口（保留兼容）, owner: lead, audience: [all], when: 老链接, note: 已改为指向 index.md }
+  - { path: docs/kickoff.md,          title: 开工手册,           owner: lead, audience: [gaoyuan, fenglianpeng], when: 第一天, note: 3 步装好 + 第一周任务 }
+  - { path: docs/handover.md,         title: 交接单,             owner: lead, audience: [all], when: 换机器/新人, note: clone→bootstrap→自检 }
+  - { path: docs/onboarding.md,       title: 新人入门（装 WSL/VS Code/DSH）, owner: lead, audience: [all], when: 从零开始, note: 已装好可跳过 }
+  - { path: docs/GIT_WORKFLOW.md,     title: Git 分支与协作,     owner: lead, audience: [all], when: 第一次提交前, note: 三层分支 + PR 规矩 }
+  - { path: docs/first_power_on.md,   title: 首次上电与接线,     owner: gaoyuan, audience: [gaoyuan, fenglianpeng], when: 第一次上真机, note: 接线/限流/自检/附录 }
+  - { path: docs/safety_audit.md,     title: 安全审计（23 项风险）, owner: lead, audience: [all], when: 每次演示前, note: 必读 + 检查清单 }
+  - { path: docs/grasp_control.md,    title: 抓取力控与标定,     owner: gaoyuan, audience: [gaoyuan], when: 调抓取参数, note: 接触判据/电流标定/1.5A 表 }
+  - { path: docs/demos.md,            title: Demo 说明与分工排期, owner: lead, audience: [all], when: 规划与验收, note: W1–W4 排期 }
+  - { path: docs/readiness.md,        title: 上机就绪清单,       owner: lead, audience: [all], when: 开工前, note: 现状已更新 }
+  - { path: docs/faq.md,              title: 常见坑（13 条）,    owner: lead, audience: [all], when: 出问题先查, note: 报错对照表 }
+  - { path: docs/sim_setup_wsl.md,    title: 仿真环境（WSL）,    owner: fenglianpeng, audience: [fenglianpeng], when: 装仿真环境, note: MUJOCO_GL/CUDA/SB3 }
+  - { path: docs/tech_stack.md,       title: 技术栈与实时性,     owner: lead, audience: [all], when: 讨论是否上 C++, note: 结论：继续 Python }
+  - { path: docs/open_source.md,      title: 开源复用清单,       owner: lead, audience: [all], when: 写新功能前查, note: 许可证与可借点 }
+  - { path: docs/official.md,         title: 官方资料与型号,     owner: lead, audience: [all], when: 查手册, note: SDK/URDF/官网页 }
+  - { path: docs/sdk_install.md,      title: 安装官方 SDK,       owner: lead, audience: [all], when: 换机器, note: 一般 bootstrap 已代劳 }
+  - { path: docs/todos/lead.md,           title: 待办·负责人,     owner: lead, audience: [lead], when: 每天, note: "" }
+  - { path: docs/todos/gaoyuan.md,        title: 待办·高源,       owner: gaoyuan, audience: [gaoyuan], when: 每天, note: "" }
+  - { path: docs/todos/fenglianpeng.md,   title: 待办·冯连鹏,     owner: fenglianpeng, audience: [fenglianpeng], when: 每天, note: "" }
+
+scripts:
+  - { path: scripts/bootstrap.sh,            group: 环境, title: 新机器一条命令装齐,       owner: lead }
+  - { path: scripts/setup_workstation.sh,    group: 环境, title: 按角色装依赖,             owner: lead }
+  - { path: scripts/setup_permissions.sh,    group: 环境, title: 一次性免密（setcap/udev）, owner: lead }
+  - { path: scripts/fetch_sdk.sh,            group: 环境, title: 下载安装官方 SDK,         owner: lead }
+  - { path: scripts/setup_env.sh,            group: 环境, title: 旧版一键环境（兼容保留）, owner: lead }
+  - { path: scripts/export_env.sh,           group: 环境, title: 导出 requirements-lock,   owner: lead }
+  - { path: scripts/self_check.sh,           group: 环境, title: 环境体检,                 owner: lead }
+  - { path: scripts/check_md_links.py,       group: 环境, title: 文档相对链接检查,         owner: lead }
+  - { path: scripts/doc_index.py,            group: 环境, title: 生成本总览 + 台账校验,    owner: lead }
+  - { path: scripts/bringup_can.sh,          group: 真机, title: 拉起 can0（1M/5M）,       owner: gaoyuan }
+  - { path: scripts/can_diag.sh,             group: 真机, title: CAN 链路体检,            owner: gaoyuan }
+  - { path: scripts/can_probe.sh,            group: 真机, title: 波特率探测（只读）,       owner: gaoyuan }
+  - { path: scripts/check_hardware.py,       group: 真机, title: 只读自检（关节/电压/触觉）, owner: gaoyuan }
+  - { path: scripts/open_pose.py,            group: 真机, title: 张开五指（复位）,         owner: gaoyuan }
+  - { path: scripts/pre_demo_check.sh,       group: 真机, title: 演示前只读预检,           owner: gaoyuan }
+  - { path: scripts/smoke_real.sh,           group: 真机, title: 真机冒烟,                 owner: gaoyuan }
+  - { path: scripts/smoke_test_socketcan.py, group: 真机, title: SocketCAN 冒烟,            owner: lead }
+  - { path: scripts/calibrate_poses.py,      group: 标定, title: 姿态标定 → poses.yaml,    owner: gaoyuan }
+  - { path: scripts/calibrate_grasp.py,      group: 标定, title: 夹持电流标定 → CSV,        owner: gaoyuan }
+  - { path: scripts/sync_obsidian.sh,        group: 工具, title: 同步日志到 Obsidian,       owner: lead }
+  - { path: scripts/fetch_references.sh,     group: 工具, title: 拉取参考开源仓库,          owner: lead }
+  - { path: scripts/install_git_hooks.sh,    group: 工具, title: 装 pre-push 钩子,           owner: lead }
+  - { path: scripts/release.sh,              group: 工具, title: 打 tag + 生成 Release 说明, owner: lead }
+  - { path: scripts/gh_release_upload.sh,    group: 工具, title: 上传 Release 附件,          owner: lead }
+  - { path: demos/demo1_grasp/grasp_demo.py,     group: Demo1, title: 抓取主流程,           owner: gaoyuan }
+  - { path: demos/demo1_grasp/fixed_demos.py,    group: Demo1, title: 两个固定演示,         owner: gaoyuan }
+  - { path: demos/demo1_grasp/sweep_grasp.py,    group: Demo1, title: 参数扫描,             owner: gaoyuan }
+  - { path: demos/demo1_grasp/analyze_results.py, group: Demo1, title: 结果分析出图,        owner: gaoyuan }
+  - { path: demos/demo1_grasp/poses.py,          group: Demo1, title: 姿态库,               owner: gaoyuan }
+  - { path: demos/demo2_vision_grasp/calibrate_camera.py, group: Demo2, title: 相机标定,     owner: lead }
+  - { path: demos/demo2_vision_grasp/detect_tags.py,      group: Demo2, title: AprilTag 检测, owner: lead }
+  - { path: demos/demo2_vision_grasp/select.py,           group: Demo2, title: 抓取位姿选择,  owner: lead }
+  - { path: demos/demo2_vision_grasp/vision_grasp.py,     group: Demo2, title: 视觉抓取串联,  owner: lead }
+  - { path: sim/load_model.py,     group: 仿真, title: 加载 MuJoCo 模型,  owner: fenglianpeng }
+  - { path: sim/urdf_check.py,     group: 仿真, title: URDF 与限位一致性, owner: fenglianpeng }
+  - { path: sim/tune_pinch.py,     group: 仿真, title: 搜捏合姿态,        owner: fenglianpeng }
+  - { path: sim/train_smoke.py,    group: 仿真, title: RL 训练冒烟,       owner: fenglianpeng }

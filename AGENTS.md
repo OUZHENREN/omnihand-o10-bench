@@ -51,3 +51,10 @@ python3 sim/urdf_check.py                # URDF 与限位一致性
 python3 demos/demo1_grasp/grasp_demo.py --object 海绵块   # dry-run
 ./scripts/sync_obsidian.sh               # 同步日志到 Obsidian
 ```
+
+## 6. 本机助手约定（当前工作区）
+
+- 当前操作者：**高源**（真机时段 09:00–13:00；主责 Demo 1、Demo 2、硬件链路与桌面底座 CAD/打印）。
+- AI 助手默认只推进高源主责范围内的任务及其直接相关的脚本、标定、文档与真机测试。
+- **不要主动执行或修改冯连鹏主责的任务**：MuJoCo 仿真对齐、关节映射、Demo 3 手内转棱柱，以及 `sim/` 下的相关开发；除非高源明确要求协助或只读核对。
+- 跨人协作内容只做只读核对、接口对齐和提醒，不代替冯连鹏交付。

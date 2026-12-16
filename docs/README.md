@@ -7,7 +7,8 @@
 
 | 顺序 | 文档 | 什么时候看 |
 | :--- | :--- | :--- |
-| 0 | [新人入门](onboarding.md) | 第一次上手：装 WSL、VS Code、DSH、Obsidian，跑通环境 |
+| 0 | **[开工手册](kickoff.md)** | **两位师弟先看这份**：第一天 3 步、第一周任务、常用命令、安全红线 |
+| 0.5 | [新人入门](onboarding.md) | 从零装 WSL、VS Code、DSH（已装好可跳过） |
 | 1 | [官方资料与模型](official.md) | 查手册、SDK 文档、URDF/MuJoCo 模型 |
 | 2 | [安装官方 SDK](sdk_install.md) | 下载 v1.1.13 发布包、装 Python 包、配置 udev |
 | 2.5 | [开源复用指南](open_source.md) | 动手前先查：官方 demo、可拉取的开源仓库、复用规则 |

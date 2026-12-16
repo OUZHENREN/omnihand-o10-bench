@@ -129,5 +129,5 @@ python3 sim/train_smoke.py             # 仿真训练冒烟（MuJoCo+SB3）
 ./scripts/export_env.sh [--wheels]     # 导出环境，便于迁移
 ```
 
-文档：[交接单](docs/handover.md) · [常见坑](docs/faq.md) · [安全审计](docs/safety_audit.md) ·
+文档：[开工手册](docs/kickoff.md) · [交接单](docs/handover.md) · [常见坑](docs/faq.md) · [安全审计](docs/safety_audit.md) ·
 [仿真环境](docs/sim_setup_wsl.md) · [技术栈](docs/tech_stack.md) · [抓取力控](docs/grasp_control.md)

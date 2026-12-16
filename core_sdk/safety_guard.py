@@ -46,6 +46,11 @@ SUPPORTED_CONNECTIONS = frozenset({"socketcan", "zlgcan", "usb"})
 
 # move_to 的停滞判定：连续这么久没有推进就认为卡住（比单纯等超时更早止损）
 STALL_TIMEOUT = 2.0
+
+# 力/电流相关默认值（毫安）。O10 的电流接口单位是 mA，合法范围 0–1000。
+DEFAULT_GRASP_MAX_CURRENT_MA = 600
+DEFAULT_CONTACT_CURRENT_MA = 150
+DEFAULT_HOLD_CURRENT_MA = 200
 STALL_PROGRESS_EPS = 0.02   # 视为"有推进"的最小弧度改善
 STALL_MIN_REMAINING = 0.08  # 残差小于这个值时不判卡住（收尾阶段）
 
@@ -79,6 +84,10 @@ class SafeOmniHand:
         uart_port: str = "/dev/ttyACM0",
         min_command_interval: float = 0.0,
         trajectory_mode: str = "stream",
+        grasp_max_current_ma: int = DEFAULT_GRASP_MAX_CURRENT_MA,
+        contact_current_ma: int = DEFAULT_CONTACT_CURRENT_MA,
+        hold_current_ma: int = DEFAULT_HOLD_CURRENT_MA,
+        feedback_every_n: int = 5,
         hand: object | None = None,
         sleep: Callable[[float], None] | None = None,
     ) -> None:
@@ -118,6 +127,24 @@ class SafeOmniHand:
         if trajectory_mode not in ("stream", "closed_loop"):
             raise ValueError(f"trajectory_mode 只能是 stream / closed_loop，收到 {trajectory_mode!r}")
         self.trajectory_mode = trajectory_mode
+        # 电流/力相关（单位 mA；0–1000，硬上限 1000）
+        self.grasp_max_current_ma = int(grasp_max_current_ma)
+        self.contact_current_ma = int(contact_current_ma)
+        self.hold_current_ma = int(hold_current_ma)
+        if not 0 < self.grasp_max_current_ma <= 1000:
+            raise ValueError(f"grasp_max_current_ma 必须在 1–1000 之间，收到 {grasp_max_current_ma!r}")
+        for name, value in (
+            ("contact_current_ma", self.contact_current_ma),
+            ("hold_current_ma", self.hold_current_ma),
+        ):
+            if not 0 <= value <= self.grasp_max_current_ma:
+                raise ValueError(
+                    f"{name} 必须在 0–{self.grasp_max_current_ma} 之间（不得大于 grasp_max_current_ma），收到 {value!r}"
+                )
+        self.feedback_every_n = max(1, int(feedback_every_n))
+        self._solver_obj: object | None = None
+        # 最近一次动作的附加信息（是否因接触提前停止等）
+        self.last_move_info: dict[str, object] = {}
         self._sleep = sleep if sleep is not None else time.sleep
         self._initialized = False
 
@@ -165,6 +192,7 @@ class SafeOmniHand:
         with open(config_path, encoding="utf-8") as f:
             cfg = yaml.safe_load(f) or {}
         safety = cfg.get("safety", {}) or {}
+        grasp = cfg.get("grasp", {}) or {}
         return cls(
             hand_type=cfg.get("hand_type", "RIGHT"),
             hand_device_id=cfg.get("hand_device_id", 1),
@@ -183,6 +211,10 @@ class SafeOmniHand:
             uart_port=cfg.get("uart_port", "/dev/ttyACM0"),
             min_command_interval=safety.get("min_command_interval", 0.0),
             trajectory_mode=safety.get("trajectory_mode", "stream"),
+            grasp_max_current_ma=grasp.get("max_current_ma", DEFAULT_GRASP_MAX_CURRENT_MA),
+            contact_current_ma=grasp.get("contact_current_ma", DEFAULT_CONTACT_CURRENT_MA),
+            hold_current_ma=grasp.get("hold_current_ma", DEFAULT_HOLD_CURRENT_MA),
+            feedback_every_n=grasp.get("feedback_every_n", 5),
         )
 
     # -------------------------------------------------------------- 只读接口
@@ -251,6 +283,139 @@ class SafeOmniHand:
             )
         return clamped
 
+    # ------------------------------------------------------------ 电流/力控
+    def get_currents(self) -> list[int]:
+        """读回 10 个电机的电流报告（单位 mA）。"""
+        self._require_initialized()
+        values = self._hand.get_all_current_reports()
+        currents = [int(v) for v in values] if values else []
+        if len(currents) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(
+                f"电流读回数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(currents)}。"
+            )
+        return currents
+
+    def _solver(self) -> object:
+        """懒加载官方 Solver（角度 <-> 电机编码换算），无设备依赖。"""
+        if self._solver_obj is None:
+            from omnihand import OmniHand2025Solver
+
+            self._solver_obj = OmniHand2025Solver(self.side == "LEFT")
+        return self._solver_obj
+
+    def angles_to_encoders(self, angles: Sequence[float]) -> list[int]:
+        """主动关节角（rad）→ 电机原始编码值（0–4096）。"""
+        # 必须传纯 Python float：SDK 的 nanobind 绑定收到 numpy 标量会静默返回空向量
+        converted = self._solver().active_joint_pos_to_actuator_input([float(v) for v in angles])
+        encoders = [int(round(v)) for v in (converted or [])]
+        if len(encoders) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(
+                f"角度换算失败：期望 {self.NUM_ACTIVE_JOINTS} 个编码值，得到 {len(encoders)}；"
+                f"输入={[round(float(v), 4) for v in angles]}"
+            )
+        return encoders
+
+    def encoders_to_angles(self, encoders: Sequence[int]) -> list[float]:
+        """电机原始编码值（0–4096）→ 主动关节角（rad）。"""
+        converted = self._solver().actuator_input_to_active_joint_pos([int(v) for v in encoders])
+        angles = [float(v) for v in (converted or [])]
+        if len(angles) != self.NUM_ACTIVE_JOINTS:
+            raise SafetyError(f"编码值换算失败：期望 {self.NUM_ACTIVE_JOINTS} 个角度，得到 {len(angles)}")
+        return angles
+
+    def release(self) -> list[float]:
+        """退出混控/回到纯位置控制：把当前角度重新作为位置指令下发一次。
+
+        O10 不支持 ``set_control_mode``，实测"再发一帧位置指令"即可让电机回到位置模式，
+        之后继续用 ``move_to`` 正常控制。
+        """
+        self._require_initialized()
+        angles = self.get_active_angles()
+        self._hand.set_all_active_joint_angles(list(angles))
+        return angles
+
+    def clamp_currents(self, currents: Sequence[int] | int) -> list[int]:
+        """把电流指令裁剪到 0–grasp_max_current_ma，并广播成 10 个值。"""
+        if isinstance(currents, int):
+            values = [currents] * self.NUM_ACTIVE_JOINTS
+        else:
+            values = [int(v) for v in currents]
+            if len(values) != self.NUM_ACTIVE_JOINTS:
+                raise ValueError(
+                    f"电流数组必须包含 {self.NUM_ACTIVE_JOINTS} 个值，收到 {len(values)}"
+                )
+        clamped: list[int] = []
+        for value in values:
+            if value < 0:
+                clamped.append(0)
+            elif value > self.grasp_max_current_ma:
+                warnings.warn(
+                    f"电流指令 {value} mA 超过上限 {self.grasp_max_current_ma} mA，已裁剪",
+                    SafetyWarning,
+                    stacklevel=2,
+                )
+                clamped.append(self.grasp_max_current_ma)
+            else:
+                clamped.append(value)
+        return clamped
+
+    def hold_with_current(
+        self,
+        currents: Sequence[int] | int,
+        angles: Sequence[float] | None = None,
+    ) -> dict[str, object]:
+        """力位混合保持：位置取 ``angles``（默认当前角度），电流上限取 ``currents``。
+
+        走官方 ``mix_control_by_pt``（位置 + 电流）。注意 O10 **不允许**把电流阈值控制
+        与混控同时使用，本仓库全程只用混控。
+        """
+        self._require_initialized()
+        pose = self.get_active_angles() if angles is None else self._validate_target(angles)
+        torques = self.clamp_currents(currents)
+        positions = self.angles_to_encoders(pose)
+        result = self._hand.mix_control_by_pt(positions, torques)
+        return {"angles": list(pose), "currents": torques, "result": result}
+
+    def close_until_contact(
+        self,
+        target_angles: Sequence[float],
+        speed_scale: float | None = None,
+        contact_current_ma: int | None = None,
+        hold_current_ma: int | None = None,
+        timeout_s: float | None = None,
+    ) -> dict[str, object]:
+        """闭合到"碰到物体"为止，然后切力位混合保持。
+
+        每 ``feedback_every_n`` 个周期读一次电流，任一关节电流 ≥ ``contact_current_ma``
+        即判定接触，立刻停止闭合并转入 ``hold_with_current``。
+        """
+        threshold = self.contact_current_ma if contact_current_ma is None else int(contact_current_ma)
+        hold = self.hold_current_ma if hold_current_ma is None else int(hold_current_ma)
+        if threshold > self.grasp_max_current_ma:
+            raise ValueError(
+                f"contact_current_ma={threshold} 不得大于 grasp_max_current_ma={self.grasp_max_current_ma}"
+            )
+
+        self.move_to(
+            target_angles,
+            speed_scale=speed_scale,
+            timeout_s=timeout_s,
+            stop_on_current_ma=threshold,
+        )
+        info = dict(self.last_move_info)
+        angles = self.get_active_angles()
+        held = self.hold_with_current(hold, angles=angles)
+        info.update(
+            {
+                "contacted": bool(info.get("stopped_early")),
+                "hold_current_ma": hold,
+                "angles": angles,
+                "currents_after": self.get_currents(),
+                "hold": held,
+            }
+        )
+        return info
+
     def set_active_angles_safe(self, target_angles: Sequence[float]) -> list[float]:
         """按限位 + 单步限幅修正后下发一次目标角（单位：弧度）。"""
         self._require_initialized()
@@ -284,6 +449,8 @@ class SafeOmniHand:
         speed_scale: float | None = None,
         timeout_s: float | None = None,
         mode: str | None = None,
+        stop_on_current_ma: int | None = None,
+        feedback_every_n: int | None = None,
     ) -> list[float]:
         """限速移动到目标角（默认走轨迹流送，见 ``trajectory_mode``）。
 
@@ -297,7 +464,13 @@ class SafeOmniHand:
         if chosen not in ("stream", "closed_loop"):
             raise ValueError(f"mode 只能是 stream / closed_loop，收到 {mode!r}")
         if chosen == "stream":
-            return self._move_to_stream(target_angles, speed_scale, timeout_s)
+            return self._move_to_stream(
+                target_angles,
+                speed_scale,
+                timeout_s,
+                stop_on_current_ma=stop_on_current_ma,
+                feedback_every_n=feedback_every_n,
+            )
         return self._move_to_closed_loop(target_angles, speed_scale, timeout_s)
 
     def _move_to_stream(
@@ -305,6 +478,9 @@ class SafeOmniHand:
         target_angles: Sequence[float],
         speed_scale: float | None,
         timeout_s: float | None,
+        *,
+        stop_on_current_ma: int | None = None,
+        feedback_every_n: int | None = None,
     ) -> list[float]:
         """开环流送插值轨迹：定频下发，逐点过限位，末端读回校验。"""
         target = self._validate_target(target_angles)
@@ -330,6 +506,15 @@ class SafeOmniHand:
         interval = duration / n if duration > 0 else 1.0 / self.control_hz
         budget = timeout_s if timeout_s is not None else duration * 3.0 + 2.0
 
+        every_n = max(1, int(feedback_every_n if feedback_every_n is not None else self.feedback_every_n))
+        self.last_move_info = {
+            "mode": "stream",
+            "stopped_early": False,
+            "reason": "completed",
+            "cycles": 0,
+            "currents": list(self.get_currents()) if stop_on_current_ma is not None else None,
+        }
+
         started = time.monotonic()
         last_command: list[float] = []
         for i in range(1, n + 1):
@@ -341,7 +526,23 @@ class SafeOmniHand:
                 point.append(clamp)
             self._hand.set_all_active_joint_angles(point)
             last_command = point
+            self.last_move_info["cycles"] = i
             self._sleep(interval)
+
+            # 中途轻量反馈：每 every_n 个周期读一次电流，用于接触检测/提前停止
+            if stop_on_current_ma is not None and i % every_n == 0:
+                currents = self.get_currents()
+                self.last_move_info["currents"] = currents
+                peak = max(currents, default=0)
+                if peak >= stop_on_current_ma:
+                    self.last_move_info.update(
+                        {
+                            "stopped_early": True,
+                            "reason": f"contact: {peak} mA ≥ {stop_on_current_ma} mA",
+                        }
+                    )
+                    return last_command
+
             if time.monotonic() - started > budget:
                 raise SafetyError(
                     f"move_to(stream) 超时（预算 {budget:.1f}s）：轨迹没能在预期时间内下发完。"

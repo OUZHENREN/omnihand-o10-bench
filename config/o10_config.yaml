@@ -27,3 +27,10 @@ safety:
   # 轨迹下发方式：stream（默认，开环定频流送，实测 46Hz 可用）
   #              closed_loop（每周期读反馈，高频下会被拖慢/停滞）
   trajectory_mode: stream
+
+# 力/电流相关（单位 mA，O10 电流指令范围 0–1000）
+grasp:
+  max_current_ma: 600      # 单关节电流指令硬上限（本仓库安全红线，评审通过前不得调大）
+  contact_current_ma: 150  # 接触判定阈值：闭合过程中任一关节达到即认为碰到物体
+  hold_current_ma: 200     # 夹持保持电流：力位混合保持时下发的电流
+  feedback_every_n: 5      # 流送轨迹时每 N 个周期读一次电流（50Hz 下 = 10Hz 反馈）

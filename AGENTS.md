@@ -12,7 +12,7 @@
 
 写新功能前，按顺序查：
 
-1. 官方 SDK demo：`third_party/agilink_omnihand_sdk/windows/x64/python/demo/omnihand_2025/`
+1. 官方 SDK demo：`third_party/omnihand_sdk/linux/x64/python/demo/omnihand_2025/`
 2. [docs/open_source.md](docs/open_source.md) 里的开源仓库（`./scripts/fetch_references.sh` 拉到 `references/`）
 3. 本仓库已有的 `core_sdk/` 封装
 

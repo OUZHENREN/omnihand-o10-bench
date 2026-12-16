@@ -218,3 +218,63 @@ def test_move_to_rejects_unknown_mode(make_hand):
     guard, _fake = make_hand(angles=[0.0] * 10)
     with pytest.raises(ValueError, match="trajectory_mode|mode"):
         guard.move_to([0.1] * 10, mode="turbo")
+
+
+def test_get_currents_returns_ten_values(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10)
+    fake.currents = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+    assert guard.get_currents() == [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+
+
+def test_clamp_currents_broadcasts_and_caps(make_hand):
+    guard, _fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=300)
+    assert guard.clamp_currents(120) == [120] * 10
+    with pytest.warns(SafetyWarning):
+        assert guard.clamp_currents(900) == [300] * 10
+    with pytest.raises(ValueError):
+        guard.clamp_currents([1, 2, 3])
+
+
+def test_hold_with_current_calls_mix_control(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=400)
+    guard.hold_with_current(200)
+    assert len(fake.mix_calls) == 1
+    positions, torques = fake.mix_calls[0]
+    assert torques == [200] * 10
+    assert len(positions) == 10 and all(isinstance(p, int) for p in positions)
+
+
+def test_stream_stops_early_on_current(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, trajectory_mode="stream")
+    fake.currents = [500] * 10  # 一开始就"接触"
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    guard.move_to(target, speed_scale=1.0, stop_on_current_ma=150, feedback_every_n=2)
+    assert guard.last_move_info["stopped_early"] is True
+    assert "contact" in guard.last_move_info["reason"]
+    # 提前停止 → 没有走完整条轨迹
+    assert len(fake.commands) < 20
+
+
+def test_close_until_contact_holds_after_contact(make_hand):
+    guard, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=500,
+                            contact_current_ma=150, hold_current_ma=220)
+    fake.currents = [400] * 10
+    target = [0.0, 0.0, 0.4, 0.0, 1.2, 1.2, 0.0, 1.2, 0.0, 1.2]
+    info = guard.close_until_contact(target, speed_scale=1.0)
+    assert info["contacted"] is True
+    assert info["hold_current_ma"] == 220
+    assert fake.mix_calls and fake.mix_calls[-1][1] == [220] * 10
+
+
+def test_release_resends_position(make_hand):
+    guard, fake = make_hand(angles=[0.1] * 10)
+    guard.release()
+    assert fake.commands[-1] == [0.1] * 10
+
+
+def test_angles_to_encoders_roundtrip(make_hand):
+    guard, _fake = make_hand(angles=[0.0] * 10)
+    enc = guard.angles_to_encoders([0.0] * 10)
+    assert len(enc) == 10 and all(0 <= v <= 4096 for v in enc)
+    back = guard.encoders_to_angles(enc)
+    assert back == pytest.approx([0.0] * 10, abs=0.02)

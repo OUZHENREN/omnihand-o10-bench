@@ -39,7 +39,9 @@
 1. **道具与工位**：底座固定、物体摆放标记、推拉力计就位。
 2. **姿态库**：`demos/demo1_grasp/poses.py` 已给起始值，真机上微调并记录。
 3. **位置控制粗抓**：`grasp_demo.py` 走 张开→预抓握→闭合，读电流/角度差判断是否接触。
-4. **力位混合**（可选）：按物体刚度调夹持力；O10 支持位置+电流混合，注意**不要同时混用 current threshold control 与 MixControl**。
+4. **力位混合**：已实现 `close_until_contact`（碰到即停）+ `hold_with_current`（恒流保持），
+   见 [grasp_control.md](grasp_control.md)。用 `scripts/calibrate_grasp.py` 标定每个物体的电流窗口；
+   注意**不要同时混用 current threshold control 与 MixControl**。
 5. **抗扰动**：50 N 推拉力计 PEAK 模式缓慢拉拔，记录峰值。
 6. **记录与汇总**：每次抓取写 CSV；`analyze_results.py` 一键出成功率和柱状图。
 

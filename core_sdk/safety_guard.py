@@ -52,7 +52,8 @@ DEFAULT_GRASP_MAX_CURRENT_MA = 600
 DEFAULT_CONTACT_CURRENT_MA = 300   # 绝对阈值（兜底）
 DEFAULT_CONTACT_DELTA_MA = 250     # 相对基线增量（辅助判据；空夹本身也会升到 ~200 mA）
 DEFAULT_CONTACT_ANGLE_ERROR_RAD = 0.12
-DEFAULT_MAX_TEMPERATURE_C = 70  # 电机温度上限（℃，超过立即停止并报错）  # 位置误差判据：指令走了但实际跟不上 = 被挡住
+DEFAULT_MAX_TEMPERATURE_C = 70  # 电机温度绝对上限（℃，超过立即停止并报错）
+DEFAULT_MAX_TEMPERATURE_RISE_C = 15  # 相对升温上限：本机空载读数 37–45℃，绝对值不可靠  # 位置误差判据：指令走了但实际跟不上 = 被挡住
 DEFAULT_HOLD_CURRENT_MA = 200
 STALL_PROGRESS_EPS = 0.02   # 视为"有推进"的最小弧度改善
 STALL_MIN_REMAINING = 0.08  # 残差小于这个值时不判卡住（收尾阶段）
@@ -92,6 +93,7 @@ class SafeOmniHand:
         contact_delta_ma: int = DEFAULT_CONTACT_DELTA_MA,
         contact_angle_error_rad: float = DEFAULT_CONTACT_ANGLE_ERROR_RAD,
         max_temperature_c: int = DEFAULT_MAX_TEMPERATURE_C,
+        max_temperature_rise_c: int = DEFAULT_MAX_TEMPERATURE_RISE_C,
         hold_current_ma: int = DEFAULT_HOLD_CURRENT_MA,
         feedback_every_n: int = 5,
         hand: object | None = None,
@@ -139,6 +141,8 @@ class SafeOmniHand:
         self.contact_delta_ma = int(contact_delta_ma)
         self.contact_angle_error_rad = float(contact_angle_error_rad)
         self.max_temperature_c = int(max_temperature_c)
+        self.max_temperature_rise_c = int(max_temperature_rise_c)
+        self._temp_baseline: int | None = None
         self.hold_current_ma = int(hold_current_ma)
         if not 0 < self.grasp_max_current_ma <= 1000:
             raise ValueError(f"grasp_max_current_ma 必须在 1–1000 之间，收到 {grasp_max_current_ma!r}")
@@ -228,6 +232,9 @@ class SafeOmniHand:
                 "contact_angle_error_rad", DEFAULT_CONTACT_ANGLE_ERROR_RAD
             ),
             max_temperature_c=safety.get("max_temperature_c", DEFAULT_MAX_TEMPERATURE_C),
+            max_temperature_rise_c=safety.get(
+                "max_temperature_rise_c", DEFAULT_MAX_TEMPERATURE_RISE_C
+            ),
             hold_current_ma=grasp.get("hold_current_ma", DEFAULT_HOLD_CURRENT_MA),
             feedback_every_n=grasp.get("feedback_every_n", 5),
         )
@@ -333,14 +340,26 @@ class SafeOmniHand:
             )
         return flags
 
-    def check_temperature(self, limit_c: int | None = None) -> int:
-        """温度保护：超过上限直接抛错（防止长时间夹持过热）。返回当前最高温。"""
+    def check_temperature(self, limit_c: int | None = None, rise_limit_c: int | None = None) -> int:
+        """温度保护：绝对上限 + 相对升温上限，任一超限即抛错。返回当前最高温。
+
+        本机实测空载读数就有 37–45 ℃（疑似传感器偏置），所以只看绝对值会把正常状态当过热，
+        因此增加"相对本次动作起点上升不超过 15 ℃"的判据。
+        """
         limit = self.max_temperature_c if limit_c is None else int(limit_c)
+        rise_limit = self.max_temperature_rise_c if rise_limit_c is None else int(rise_limit_c)
         temps = self.get_temperatures()
         peak = max(temps, default=0)
+        if self._temp_baseline is None:
+            self._temp_baseline = peak
+        rise = peak - self._temp_baseline
         if peak >= limit:
             raise SafetyError(
-                f"电机过热：最高 {peak} ℃ ≥ {limit} ℃，已停止。请断电散热后再试（温度：{temps}）"
+                f"电机过热：最高 {peak} ℃ ≥ 绝对上限 {limit} ℃，已停止（温度：{temps}）"
+            )
+        if rise >= rise_limit:
+            raise SafetyError(
+                f"电机升温过快：{self._temp_baseline} ℃ → {peak} ℃（+{rise}℃ ≥ {rise_limit}℃），已停止"
             )
         return peak
 
@@ -583,6 +602,7 @@ class SafeOmniHand:
         n = max(2, math.ceil(duration * self.control_hz))
         budget = timeout_s if timeout_s is not None else duration * 3.0 + 3.0
 
+        self._temp_baseline = max(self.get_temperatures(), default=0)
         self.last_move_info = {
             "mode": "squeeze",
             "stopped_early": False,
@@ -789,6 +809,7 @@ class SafeOmniHand:
             "currents": baseline,
         }
 
+        self._temp_baseline = max(self.get_temperatures(), default=0)
         started = time.monotonic()
         last_command: list[float] = []
         for i in range(1, n + 1):

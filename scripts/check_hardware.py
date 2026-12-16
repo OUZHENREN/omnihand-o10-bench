@@ -19,7 +19,9 @@ from core_sdk import (  # noqa: E402
     hand_type_verdict,
     probe_product_type,
     probe_tactile,
+    probe_tactile_data,
     reported_hand_type,
+    tactile_data_verdict,
     tactile_verdict,
 )
 
@@ -92,6 +94,15 @@ def main() -> int:
     if tactile["serial_numbers"]:
         print(f"       序列号: {tactile['serial_numbers']}")
     print(f"       结论: {tactile_verdict(tactile)}")
+
+    rows = probe_tactile_data(hand)
+    if rows:
+        print("\n[触觉数据] 读一次原始数据（判断真假靠这个，不靠数量）")
+        for row in rows:
+            print(f"       {row['sensor']:<7} points={row['points']:<4} "
+                  f"sum={row['total']:<5} peak={row['peak']}")
+        print(f"       判定: {tactile_data_verdict(rows)}")
+        print("       ⚠️ 请用手指/海绵**按压指尖**后再跑一次：数值仍全 0 = 没有触觉传感器")
 
     print("\n[提示] 读回角度若普遍越界，优先怀疑 hand_type 配反或关节映射不一致。")
 

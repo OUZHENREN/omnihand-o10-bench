@@ -4,7 +4,9 @@ from .hardware import (
     hand_type_verdict,
     probe_product_type,
     probe_tactile,
+    probe_tactile_data,
     reported_hand_type,
+    tactile_data_verdict,
     tactile_verdict,
 )
 from .limits import (
@@ -31,7 +33,9 @@ __all__ = [
     "normalize_side",
     "probe_product_type",
     "probe_tactile",
+    "probe_tactile_data",
     "reported_hand_type",
+    "tactile_data_verdict",
     "tactile_verdict",
     "hand_type_verdict",
 ]

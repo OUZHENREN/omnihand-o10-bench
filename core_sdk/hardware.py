@@ -88,11 +88,54 @@ def hand_type_verdict(reported: str | None, configured: str) -> tuple[bool, str]
     return True, f"设备自报 {reported}，与配置一致"
 
 
+def probe_tactile_data(hand: Any) -> list[dict]:
+    """读一次触觉原始数据，返回每路传感器的点数与统计。
+
+    注意：非触觉版固件同样会返回完整传感器表（协议固定 7 路），
+    但数据恒为 0、序列号读取超时。**判断有没有触觉只能靠"按压是否有响应"。**
+    """
+    raw = getattr(hand, "raw", hand)
+    frames = _safe_call(raw, "get_all_tactile_sensor_data_raw")
+    rows: list[dict] = []
+    if not frames:
+        return rows
+    for item in frames:
+        try:
+            values = [int(v) for v in item.data]
+        except Exception:  # noqa: BLE001
+            continue
+        sensor = getattr(item, "sensor_id", "?")
+        rows.append(
+            {
+                "sensor": str(sensor).split(".")[-1],
+                "points": len(values),
+                "total": sum(values),
+                "peak": max(values) if values else 0,
+            }
+        )
+    return rows
+
+
+def tactile_data_verdict(rows: list[dict]) -> str:
+    """根据一次读数给出结论（需要人手按压才有意义）。"""
+    if not rows:
+        return "读不到触觉数据"
+    if sum(row["total"] for row in rows) == 0:
+        return (
+            "数据全为 0：若按压时仍为 0，说明**没有实际触觉传感器**"
+            "（非触觉版固件也会返回 7 路固定传感器表）"
+        )
+    return "检测到非零触觉数据 → 确有触觉传感器"
+
+
 def tactile_verdict(info: dict) -> str:
     """把探测结果翻译成人话。"""
     count = info.get("count")
     if count is None:
         return "无法判定：固件未提供触觉接口，请对照机身铭牌/采购单确认"
     if count == 0:
-        return "非触觉版（标准版）：设备自报 0 个触觉传感器"
-    return f"触觉版（with Tactile）：设备自报 {count} 个触觉传感器"
+        return "设备自报 0 个触觉传感器（按此判为非触觉版）"
+    return (
+        f"设备自报 {count} 个触觉传感器。**数量不可信**：非触觉版固件也返回固定 7 路，"
+        "必须按压看数据是否变化"
+    )

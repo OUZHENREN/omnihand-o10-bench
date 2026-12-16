@@ -164,7 +164,8 @@ python3 scripts/check_hardware.py --connection usb
 期望结果：
 - 打印 `SocketCAN 初始化成功`（USBCDC 也走这条初始化路径）；
 - 10 个主动关节角读数正常、不报越界；
-- **触觉数量 = 0**（我们是标准非触觉版）。
+- **触觉**：`check_hardware.py` 现在会打印 7 路点数与 `sum/peak`。
+  标准版会显示 7 路但**数据全 0**；用手指按压指尖后再跑一次，仍全 0 = 确认无触觉传感器。
 
 如果节点不是 `/dev/ttyACM0`：改 `config/o10_config.yaml` 的 `uart_port`，或先确认 `ls /dev/ttyACM*` 的实际名字。
 
@@ -382,7 +383,7 @@ python3 scripts/open_pose.py --speed-scale 0.5
 | 电流 > 1 A 但手不动 | 限位顶死或机械卡阻 | 断电，检查机械与姿态 |
 | `C.C` 灯亮 | 限流触发（短路或堵转） | 断电排查，不要强行复上 |
 | 关节角读数越界 | `hand_type` 配反 | 核对左右手（我们实物是 RIGHT） |
-| 触觉数量不是 0 | 可能拿到的是触觉版 | 记录并上报 |
+| 触觉数量是 7 但数据全 0 | 正常：协议固定 7 路，标准版没有实际传感器 | 按压后仍为 0 即可确认 |
 
 ---
 
@@ -490,7 +491,8 @@ ls -l /dev/ttyACM*
 python3 scripts/check_hardware.py --connection usb
 ```
 
-期望：`Supply Voltage: 24000mV`、10 个关节 OK、**触觉数量 0**、手型人工确认为右手。
+期望：`Supply Voltage: 24000mV`、10 个关节 OK、手型人工确认为右手；
+触觉会显示 7 路但 `sum=0`（标准版无实际传感器，按压后仍为 0）。
 
 ### C.5 负责人已实测的基线（队友对照用）
 

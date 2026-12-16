@@ -16,7 +16,7 @@ if [ ! -x "${PY}" ]; then
 fi
 
 probe_py() {
-    "${PY}" - "$IFACE" <<'PYCODE' 2>/dev/null | tail -1
+    "${PY}" - "$IFACE" <<'PYCODE' 2>&1 | grep -o "PROBE_RESULT|[A-Z_|]*" | head -1
 import sys
 iface = sys.argv[1]
 try:
@@ -30,9 +30,9 @@ try:
     for line in s.splitlines():
         if "Product Model" in line:
             model = line.split(":", 1)[1].strip().rstrip("]").strip()
-    print(("RESPOND" if model else "SILENT") + ("|init_ok" if ok else "|init_fail"))
+    print("PROBE_RESULT|" + ("RESPOND" if model else "SILENT") + ("|init_ok" if ok else "|init_fail"))
 except Exception as e:
-    print("ERROR|" + type(e).__name__)
+    print("PROBE_RESULT|ERROR|" + type(e).__name__)
 PYCODE
 }
 
@@ -47,6 +47,8 @@ try_one() {
     local before after
     before=$(cat "/sys/class/net/${IFACE}/statistics/rx_packets" 2>/dev/null || echo 0)
     local result; result="$(probe_py)"
+    result="${result#PROBE_RESULT|}"
+    [ -z "${result}" ] && result="NO_OUTPUT"
     after=$(cat "/sys/class/net/${IFACE}/statistics/rx_packets" 2>/dev/null || echo 0)
     local state; state="$(ip -details link show "${IFACE}" 2>/dev/null | grep -o 'state [A-Z-]*' | head -1)"
     printf "%-28s %-22s rx:+%-6s %s\n" "${label}" "${result%%|*}" "$((after-before))" "${state}"

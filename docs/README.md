@@ -15,6 +15,10 @@
 | 4 | [上机就绪清单](readiness.md) | 正式开机前逐项勾 |
 | 4.5 | [**首次上电与接线**](first_power_on.md) | **第一次通电照这个做**：接线、限流、看电流、软件自检；**附录 C 是队友复现清单** |
 | 5 | [工作日志规范](worklogs/README.md) | 每天收工前 5 分钟写一条 |
+| 5 | [安全审计](safety_audit.md) | 演示前必读：23 项风险、检查清单、值守要求 |
+| 5.5 | [抓取力控](grasp_control.md) | 电流/接触判定、标定流程、1.50 A 实测表 |
+| 5.6 | [交接单](handover.md) / [常见坑](faq.md) | 新机器 5 步跑起来；12 个高频问题 |
+| 5.7 | [仿真环境（WSL）](sim_setup_wsl.md) / [技术栈](tech_stack.md) | MuJoCo+RL 安装；Python vs C++ 结论 |
 | 6 | [根目录 README](../README.md) | 安全红线与快速上手命令 |
 
 ## 待办：每人一份，避免冲突

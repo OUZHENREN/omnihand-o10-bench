@@ -1,0 +1,214 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "① 环境体检",
+      "detail": "检查 WSL、.venv、依赖、官方资产、SDK、can0、pytest、URDF 限位、Git 状态。新人第一天或换机器先跑这个。",
+      "type": "shell",
+      "command": "./scripts/self_check.sh",
+      "problemMatcher": [],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "② 只读自检 · USB 直连",
+      "detail": "Type-C 过渡方案。只读：读厂商/设备信息、10 关节角、触觉数量，不驱动电机。若报 Permission denied，先跑一次 ./scripts/setup_permissions.sh。",
+      "type": "shell",
+      "command": "source .venv/bin/activate && python3 scripts/check_hardware.py --connection usb",
+      "problemMatcher": []
+    },
+    {
+      "label": "③ 只读自检 · CAN-FD",
+      "detail": "官方式 SocketCAN 链路：拉起 can0（1M/5M，采样点 80%/75%）后做只读自检。接口配置需要 root：跑一次 sudo ./scripts/bringup_can.sh（或让 setup_permissions.sh 装好 systemd 服务）。",
+      "type": "shell",
+      "command": "source .venv/bin/activate && ./scripts/bringup_can.sh && python3 scripts/check_hardware.py",
+      "problemMatcher": []
+    },
+    {
+      "label": "④ 张开五指（首次低速）",
+      "detail": "第一次让手动起来就用这个：速度减半、闭环限速、越限会自动告警。运行前确认限流 1.50A、手已固定、周围无人。",
+      "type": "shell",
+      "command": "source .venv/bin/activate && python3 scripts/open_pose.py --speed-scale 0.5",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑤ 拉起 CAN（仅接口）",
+      "detail": "只配置 can0：bitrate 1M / dbitrate 5M / 采样点 0.8+0.75 / fd on。CAN 模块到货后先跑这个。",
+      "type": "shell",
+      "command": "./scripts/bringup_can.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑥ 跑单元测试",
+      "detail": "88 项纯逻辑测试，不需要硬件。改代码后必跑。",
+      "type": "shell",
+      "command": "source .venv/bin/activate && python3 -m pytest",
+      "problemMatcher": [
+        "$pytest"
+      ]
+    },
+    {
+      "label": "⑦ 代码检查（ruff）",
+      "detail": "lint 检查，提交前必过。",
+      "type": "shell",
+      "command": "source .venv/bin/activate && ruff check .",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑧ 文档链接检查",
+      "detail": "检查 Markdown 相对链接是否指向真实文件，改了文档就跑。",
+      "type": "shell",
+      "command": "python3 scripts/check_md_links.py",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑨ 提交前全检",
+      "detail": "ruff + pytest + 文档链接，三项全过再 commit。",
+      "type": "shell",
+      "command": "source .venv/bin/activate && ruff check . && python3 -m pytest && python3 scripts/check_md_links.py && echo '✅ 全检通过'",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑩ MuJoCo 打开模型",
+      "detail": "打开可视化窗口（scene.xml，左右手各 16 关节）。默认 1.0x 实时；窗口上方可拖拽视角。需要 pip install mujoco。",
+      "type": "shell",
+      "command": "source .venv/bin/activate && python3 sim/load_model.py --viewer",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑪ MuJoCo 静态检查",
+      "detail": "不依赖 mujoco 的 XML 结构检查：关节数、body、geom，确认官方模型没被改坏。",
+      "type": "shell",
+      "command": "python3 sim/load_model.py --static",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑫ URDF 限位校验",
+      "detail": "把官方 URDF 的 10 个主动关节限位与真机 API 限位表逐项对比，上真机前必跑。",
+      "type": "shell",
+      "command": "source .venv/bin/activate && python3 sim/urdf_check.py",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑬ 打开 SDK 目录",
+      "detail": "在 Windows 资源管理器里打开官方 SDK 解压目录（含 cpp/ python/ doc/ demo/）。",
+      "type": "shell",
+      "command": "test -d third_party/omnihand_sdk && explorer.exe \"$(wslpath -w \"$PWD/third_party/omnihand_sdk\")\" || echo '未下载 SDK：先跑 ./scripts/setup_env.sh'",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑭ 打开 SDK 中文指南",
+      "detail": "快速入门、SocketCAN 配置、O10 Python API、故障排除等官方文档。",
+      "type": "shell",
+      "command": "test -d third_party/omnihand_sdk/doc/zh_cn && code third_party/omnihand_sdk/doc/zh_cn/QUICK_START.md third_party/omnihand_sdk/doc/zh_cn/API_PYTHON_O10.md third_party/omnihand_sdk/doc/zh_cn/SOCKETCAN_SETUP.md third_party/omnihand_sdk/doc/zh_cn/TROUBLESHOOTING.md || echo '未下载 SDK：先跑 ./scripts/setup_env.sh'",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑮ 打开上电与接线文档",
+      "detail": "首次通电的接线顺序、限流 5 步、看电流判断、附录 A–D（万用表/ usbipd / 队友复现 / 运动记录表）。",
+      "type": "shell",
+      "command": "code docs/first_power_on.md",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑯ 打开仓库文档入口",
+      "detail": "docs/README.md：导航、本周待办、个人待办。",
+      "type": "shell",
+      "command": "code docs/README.md",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑰ 同步到 Obsidian",
+      "detail": "把工作日志、规划文档、上电教程镜像到 H: 盘的 Obsidian 库（只同步同名文件，不删你自己的笔记）。",
+      "type": "shell",
+      "command": "./scripts/sync_obsidian.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑱ 拉取参考仓库",
+      "detail": "按需把开源参考仓库克隆到 references/（不入库）。默认 base 组：menagerie + dex-retargeting + LEAP。",
+      "type": "shell",
+      "command": "./scripts/fetch_references.sh base",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑲ CAN 链路体检",
+      "detail": "检查 gs_usb/peak_usb 驱动、can 接口、参数（1M/5M、采样点 0.8/0.75）并抓 2 秒总线数据。CAN 模块到货后先跑这个。",
+      "type": "shell",
+      "command": "./scripts/can_diag.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "⑳ CAN 参数探测（只读）",
+      "detail": "依次尝试 125k/250k/500k/1M/500k+2M/1M+5M，用只读查询判断手在哪个波特率上应答。绝不下发运动指令。",
+      "type": "shell",
+      "command": "./scripts/can_probe.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "㉑ 真机冒烟（只读）",
+      "detail": "运行 check_hardware + 接口/驱动检查，不动手。",
+      "type": "shell",
+      "command": "./scripts/smoke_real.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "㉒ 真机冒烟（低速张开）",
+      "detail": "只读检查 + 张开一次（speed_scale 0.5）。确认手部无人再用。",
+      "type": "shell",
+      "command": "./scripts/smoke_real.sh --move",
+      "problemMatcher": []
+    },
+    {
+      "label": "㉓ 姿态标定（查看当前）",
+      "detail": "打印当前 10 个关节角，便于标定。",
+      "type": "shell",
+      "command": ".venv/bin/python scripts/calibrate_poses.py --show",
+      "problemMatcher": []
+    },
+    {
+      "label": "㉔ 姿态标定（录入当前姿态）",
+      "detail": "把当前姿态录成 config/poses.yaml（需在输入框填姿态名，建议先改 tasks.json）。",
+      "type": "shell",
+      "command": ".venv/bin/python scripts/calibrate_poses.py --capture pinch_tuned",
+      "problemMatcher": []
+    },
+    {
+      "label": "㉕ 夹持电流标定",
+      "detail": "逐档电流夹持并记录峰值/滑脱，输出 results/grasp_calib_*.csv。",
+      "type": "shell",
+      "command": ".venv/bin/python scripts/calibrate_grasp.py --object 海绵块 --interactive --yes",
+      "problemMatcher": []
+    },
+    {
+      "label": "㉗ 演示前预检（只读）",
+      "detail": "跑 smoke_real + preflight，不动手。",
+      "type": "shell",
+      "command": "./scripts/smoke_real.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "㉖ 固定演示①：快速闭合/张开",
+      "detail": "握拳 → 张开，循环播放，展示响应速度。真机会动。",
+      "type": "shell",
+      "command": ".venv/bin/python demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 5 --speed 1.0",
+      "problemMatcher": []
+    },
+    {
+      "label": "㉗ 固定演示②：食指+拇指捏合",
+      "detail": "食指与拇指捏合，其余三指保持张开（🤌）。真机会动。",
+      "type": "shell",
+      "command": ".venv/bin/python demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 3 --speed 0.5",
+      "problemMatcher": []
+    },
+    {
+      "label": "㉘ 演示前预检（只读）",
+      "detail": "接口/驱动/电压/温度/错误标志一次查完，不动手。演示前 30 分钟跑。",
+      "type": "shell",
+      "command": "./scripts/pre_demo_check.sh",
+      "problemMatcher": []
+    }
+  ]
+}

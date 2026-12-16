@@ -27,48 +27,21 @@ fi
 # shellcheck disable=SC1091
 source .venv/bin/activate
 python3 -m pip install --upgrade pip
+# 必须先装 torch：stable-baselines3 依赖 torch，直接装会把 ~900 MB 的 CUDA 版拉下来
+if ! python3 -c "import torch" >/dev/null 2>&1; then
+    export PIP_INDEX_URL="${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+    if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
+        echo "   检测到 GPU → 安装 CUDA 版 torch"
+        pip install torch --index-url https://download.pytorch.org/whl/cu124
+    else
+        echo "   未检测到 GPU → 安装 CPU 版 torch（约 200 MB）"
+        pip install torch --index-url https://download.pytorch.org/whl/cpu
+    fi
+fi
 pip install -r requirements.txt
 
-echo "[3/5] 下载官方 SDK 发布包 ${SDK_VERSION} ..."
-mkdir -p third_party
-case "$(uname -m)" in
-    x86_64|amd64)  SDK_ARCH="ubuntu22_x64" ;;
-    aarch64|arm64) SDK_ARCH="ubuntu22_aarch64" ;;
-    *) echo "❌ 不支持的架构：$(uname -m)（官方提供 x64 / aarch64）" >&2; exit 1 ;;
-esac
-SDK_URL="https://github.com/AgibotTech/agilink_omnihand_sdk/releases/download/${SDK_VERSION}/omnihand_sdk_release_${SDK_VERSION}_${SDK_ARCH}.zip"
-
-if [ -d "${SDK_DIR}/linux" ]; then
-    echo "   已存在 ${SDK_DIR}，跳过下载（重装请先删除该目录）。"
-else
-    if [ ! -f "${SDK_ZIP}" ]; then
-        echo "   下载：${SDK_URL}"
-        curl -fL --retry 3 -o "${SDK_ZIP}" "${SDK_URL}"
-    fi
-    echo "   解压到 ${SDK_DIR}/"
-    rm -rf "${SDK_DIR}"
-    mkdir -p "${SDK_DIR}"
-    unzip -q -o "${SDK_ZIP}" -d "${SDK_DIR}.tmp"
-    # 压缩包内多一层版本目录，摊平到 SDK_DIR 下
-    inner="$(find "${SDK_DIR}.tmp" -maxdepth 1 -mindepth 1 -type d | head -1)"
-    mv "${inner}"/* "${SDK_DIR}/"
-    rm -rf "${SDK_DIR}.tmp"
-fi
-
-echo "[4/5] 安装 Python 包 omnihand ..."
-SDK_PLATFORM="${SDK_DIR}/linux/x64"
-[ -d "${SDK_PLATFORM}" ] || SDK_PLATFORM="${SDK_DIR}/linux/aarch64"
-PY_TAG="$(python3 -c 'import sys; print(f"cp{sys.version_info.major}{sys.version_info.minor}")')"
-WHEEL="$(find "${SDK_PLATFORM}/python" -maxdepth 1 -name "omnihand-*-${PY_TAG}-*.whl" | head -1)"
-if [ -z "${WHEEL}" ]; then
-    echo "❌ 没找到匹配当前 Python（${PY_TAG}）的 wheel。" >&2
-    echo "   可用：" >&2
-    ls "${SDK_PLATFORM}/python"/*.whl 2>/dev/null >&2 || true
-    exit 1
-fi
-echo "   wheel：$(basename "${WHEEL}")"
-pip install --force-reinstall "${WHEEL}" >/dev/null
-python3 -c "from omnihand import OmniHand2025, HandType; print('   ✅ omnihand 可用，HandType.RIGHT =', HandType.RIGHT)"
+echo "[3/5][4/5] 下载并安装官方 SDK（调用 scripts/fetch_sdk.sh）..."
+./scripts/fetch_sdk.sh
 
 echo "[5/5] 基础环境就绪！"
 echo

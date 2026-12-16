@@ -145,3 +145,42 @@ git pull
 - 禁止 `git push -f` 到 `main` 或别人的分支。
 - 禁止提交 `.venv/`、密钥、API Key、大文件原始数据（放 `data/raw/`，已忽略）。
 - 禁止直接改 `assets/`（官方模型快照，要升级按 `UPSTREAM.md` 流程）。
+
+---
+
+## 6. 三层分支（2026-12-16 起执行，替代第 1 节的"直接 PR 到 main"）
+
+| 分支 | 谁用 | 生命周期 | 规则 |
+| :--- | :--- | :--- | :--- |
+| `main` | 只读 | 永久 | 受保护，**只有负责人能合**，只允许 squash |
+| `dev/lead` | 负责人 | 长期 | 工具链 / 文档 / 基建 |
+| `dev/gaoyuan`、`dev/fenglianpeng` | 各自 | 长期 | 个人主干，日常提交都推这里 |
+| `dev/integration` | 共享 | 长期 | 要给对方用的东西先合到这里，跑通再进 main |
+| `feat/<owner>/<topic>` | 各自 | **≤3 天** | 一件事一条，PR 回到自己的个人分支 |
+
+### 6.1 日常流程
+
+```bash
+git switch dev/gaoyuan && git pull            # 先同步自己的主干
+git switch -c feat/gaoyuan/demo1-poses        # 开任务分支
+# ... 改代码 ...
+ruff check . && pytest
+git add -A && git commit -m "feat(demo1): 海绵块姿态微调"
+git push -u origin feat/gaoyuan/demo1-poses
+# 网页提 PR → base 选 dev/gaoyuan（不是 main）→ 自己合
+```
+
+需要给对方用（例如冯的仿真参数给高源）时，PR 的 base 选 `dev/integration`。
+
+### 6.2 负责人怎么"只合一部分"
+
+- 整个 PR 成熟：**Squash and merge** 到 `main`；
+- 只有某几个提交可用：`git cherry-pick -x <commit>`（保留来源信息）；
+- 其余留在个人分支/集成分支，不动 main。
+
+### 6.3 硬规则
+
+- 单个 PR ≤ 400 行改动；超过就拆；
+- PR 描述必须写"怎么验证的"（命令 + 结果）；
+- 禁止 `push -f` 到 main 或别人的分支；
+- `core_sdk/`、`config/o10_config.yaml`、`docs/` 只有负责人改（见 `.github/CODEOWNERS`）。

@@ -224,6 +224,23 @@ PCAN 模式不支持 loopback 等。
 **据此加固**：温度保护改为"绝对 70 ℃ **+ 相对升温 15 ℃**"双判据（`max_temperature_rise_c`），
 避免绝对阈值把正常状态判成过热。已记入 `docs/safety_audit.md` S24、S25。
 
+## 仓库基建与"零折腾"改造（15:00–15:40）
+
+| 交付 | 说明 |
+| :--- | :--- |
+| `.gitattributes` | `*.STL -text`、`*.xml eol=lf`，防 Windows/WSL 交叉 clone 损坏模型 |
+| `.github/CODEOWNERS` + PR/Issue 模板 | 文件归属与"怎么验证"的强制格式 |
+| `scripts/bootstrap.sh` | 一条命令：系统包→venv→torch→依赖→SDK→自检 |
+| `scripts/setup_workstation.sh --role sim\|real\|all` | 按角色安装；自动写 `MUJOCO_GL=egl`；检测 GPU 选 cu124/CPU |
+| `scripts/setup_permissions.sh` | 一次性 setcap + udev + systemd，之后 CAN 不再要 sudo |
+| `scripts/export_env.sh` + `requirements-lock.txt` | 环境导出，便于迁移到师弟电脑 |
+| `scripts/fetch_sdk.sh` | SDK 下载/安装独立出来，`setup_env.sh` 改为调用 |
+| `docs/handover.md` / `faq.md` / `sim_setup_wsl.md` / `tech_stack.md` | 新人 5 步、12 个坑、仿真环境、技术栈结论 |
+| `.vscode/tasks.json` | 纳入版本管理；**29 个任务全部去掉 sudo** |
+
+验证：`check_hardware.py` 免密通过（24000 mV / 10 关节）；`MUJOCO_GL=egl` 与 `osmesa` 均渲染成功；
+`sim/train_smoke.py` PPO 32 步 0.1 s 完成；112 项测试通过。
+
 ## 限制 / 风险
 
 - **USB 直连不适合精细操作**：控制频率实测量级 ~8 Hz，且回读会先回显指令值；

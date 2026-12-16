@@ -12,7 +12,7 @@
 
 ## 2. 官方 SDK 里的现成 demo（最优先复用）
 
-路径：`third_party/agilink_omnihand_sdk/windows/x64/python/demo/omnihand_2025/`（24 个）
+路径：`third_party/omnihand_sdk/linux/x64/python/demo/omnihand_2025/`（24 个）
 
 | 分类 | 文件 | 能直接借什么 |
 | :--- | :--- | :--- |
@@ -108,3 +108,21 @@
 - [ ] Demo 1 加夹持力时复用 `demo_mix_ctrl_pos_torque.py`（未开始）
 - [ ] Demo 2 标定参考 easy_handeye2 的流程（暂停中）
 - [ ] Demo 3 启动前评估 IsaacGymEnvs / ManiSkill（暂停中）
+
+## 5. 补充清单（2026-12-16 复扫，仿真/视觉专用）
+
+| 用途 | 仓库 | 许可证 | 建议 |
+| :--- | :--- | :--- | :--- |
+| 官方模型库（对照接触/惯量参数） | `google-deepmind/mujoco_menagerie` | Apache-2.0 | **可直接用** |
+| RL 算法实现 | `DLR-RM/stable-baselines3` | MIT | **直接用**（Demo 3） |
+| 环境接口 | `Farama-Foundation/Gymnasium` | MIT | **直接用** |
+| GPU 加速仿真 | `google-deepmind/mjx` | Apache-2.0 | 可选（训练提速） |
+| 手内操作任务/奖励设计 | `haosulab/ManiSkill` | Apache-2.0 | 借鉴 |
+| 操作仿真框架 | `ARISE-Initiative/robosuite` | MIT | 借鉴 |
+| 人手 → 灵巧手关节映射 | `dexsuite/dex-retargeting` | MIT | 借鉴（示教数据） |
+| AprilTag 检测（Python） | `pupil-labs/apriltags` | 需确认 | 已用 |
+| AprilTag ROS 节点 | `AprilRobotics/apriltag_ros` | BSD-2 | 借鉴 |
+| 手眼标定 | `marcoesposito1988/easy_handeye2` | LGPL-3.0 | 只看 |
+| 手内旋转 RL 环境 | `isaac-sim/IsaacGymEnvs` | 需确认 | 只看 |
+| 开源灵巧手软件栈 | `leap-hand/LEAP_Hand_API` | **CC BY-NC** | 只看思路，不搬代码 |
+| 抓取合成 | `zhaohengyin/lightning-grasp` | **CC BY-NC** | 只看思路 |

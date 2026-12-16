@@ -1,36 +1,37 @@
-# 待办：高源（主力 A，上午真机）
+# 待办：高源（真机 09:00–13:00）
 
-> 只改自己的文件，避免冲突。更新日期：2026-12-11。
-> 分支：`dev/gaoyuan`；当前主责：硬件链路、底座 CAD、**Demo 1**（Demo 2 暂停）。
+> 更新：2026-12-16。分支 `dev/gaoyuan`；主责 `demos/demo1_grasp/` 与真机。
 
-## 12.14–12.15：只做环境
+## W1 12.17–12.21：复现与底座
 
-- [ ] 按 `docs/onboarding.md` 装好 WSL + VS Code + DSH + Obsidian
-- [ ] `git clone` 到 WSL 家目录，`./scripts/setup_env.sh`，`pytest` 全过
-- [ ] `./scripts/self_check.sh` 全绿（CAN 相关黄色可接受，硬件还没到）
-- [ ] 装官方 `omnihand` 包（按 SDK 的 `README_zh_cn.md`）
+- [ ] `./scripts/bootstrap.sh --role real` → `./scripts/self_check.sh` 全绿
+- [ ] `sudo ./scripts/setup_permissions.sh`（一次），之后确认 `check_hardware.py` 不再要密码
+- [ ] 复现今天全部动作：`check_hardware` / `open_pose` / `fixed_demos.py --demo quick|pinch`
+- [ ] 手写一遍 `docs/faq.md` 的 12 个坑，确认能自己排掉
+- [ ] 底座 CAD 出图 → PETG 打印第一版 → 桌夹固定
+- [ ] 第一次 PR 演练（改一个注释即可）
 
-## 硬件到货后
+## W2 12.22–12.28：Demo 1
 
-- [ ] `./scripts/bringup_can.sh` 拉起 can0，`ip -details link show can0` 截图存档
-- [ ] `python3 scripts/check_hardware.py` 通过，记录触觉数量（应为 0）
-- [ ] 桌面底座 CAD 初版（PETG），打印第一版并上桌夹
-- [ ] 第一次上电：只读脚本 → `open_pose.py`，全程 < 1.50 A
+- [ ] 用 `scripts/calibrate_poses.py` 标定 open/pre_grasp/pinch/power，写进 `config/poses.yaml`
+- [ ] 用 `scripts/calibrate_grasp.py` 标定每类物体的电流窗口（记 `results/`）
+- [ ] 海绵块/纸杯/半瓶水/积木 各 10 次，`--record` 存 CSV
+- [ ] `analyze_results.py --plot` 出成功率图，目标 **≥90%**
+- [ ] 50 N 推拉力计测抗拉拔峰值，记进备注
 
-## Demo 1（当前唯一主线）
+## W3 12.29–01.04：Demo 2 真机
 
-- [ ] 微调 `demos/demo1_grasp/poses.py` 的四组姿态，记录到工作日志
-- [ ] 四类物体各 10 次抓取，`--record` 写 CSV
-- [ ] `python3 demos/demo1_grasp/analyze_results.py --plot` 出成功率图
-- [ ] 50 N 推拉力计测抗拉拔峰值，补进 CSV 备注
-- [ ] 给出每类物体的最优参数组合
+- [ ] 配合负责人的视觉脚本，把检测位姿接到抓取流程
+- [ ] 简单物体真机抓取 ≥8/10
+- [ ] 补 Demo 1 抗扰动数据
 
-## Demo 2（暂停，不投入时间）
+## W4 01.05–01.11：Demo 3 + 彩排
 
-代码已就绪（`demos/demo2_vision_grasp/`），等 Demo 1 稳定 + 相机到货后再启动。
+- [ ] 冯给仿真参数后，做 Demo 3 真机位置级演示（14–18 段与冯共用）
+- [ ] 全流程彩排 2 次，记录每次失败点
 
-## 安全自查
+## 每次上机必做
 
-- [ ] 每次上机：限流 1.50 A、底座固定、手部无人
-- [ ] 只用 `SafeOmniHand` 下发，不直接碰底层 SDK
-- [ ] 离场：`open_pose.py` → 断电 → `git push` → 群打卡
+- [ ] 24 V / 1.50 A / 底座固定 / 周围无人
+- [ ] `./scripts/pre_demo_check.sh` 通过
+- [ ] 离场：`open_pose.py` → 断电 → `git push`

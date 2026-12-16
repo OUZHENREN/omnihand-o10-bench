@@ -118,3 +118,16 @@ CI 见 `.github/workflows/ci.yml`：Python 3.10 / 3.12 跑纯逻辑单测 + 脚�
 ## 已知限制
 - `demos/`、`cad/` 仍以说明为主；`sim/` 目前只有 URDF 校验，MuJoCo 模型加载由冯连鹏落地（模型已在 `assets/`）。
 - 标准版无触觉，Demo 2/3 的接触反馈只能靠视觉与电流/位置间接判断，方案上需提前考虑。
+
+## 环境与交付（2026-12-16 起）
+
+```bash
+./scripts/bootstrap.sh --role all      # 新机器一条命令装齐（WSL）
+sudo ./scripts/setup_permissions.sh    # 一次性免密（之后不再要 sudo）
+./scripts/pre_demo_check.sh            # 演示前只读预检
+python3 sim/train_smoke.py             # 仿真训练冒烟（MuJoCo+SB3）
+./scripts/export_env.sh [--wheels]     # 导出环境，便于迁移
+```
+
+文档：[交接单](docs/handover.md) · [常见坑](docs/faq.md) · [安全审计](docs/safety_audit.md) ·
+[仿真环境](docs/sim_setup_wsl.md) · [技术栈](docs/tech_stack.md) · [抓取力控](docs/grasp_control.md)

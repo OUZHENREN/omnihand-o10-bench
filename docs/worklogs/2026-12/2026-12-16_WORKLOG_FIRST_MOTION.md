@@ -188,11 +188,14 @@ H/L 对调后 CAN 应答恢复，`check_hardware` 读满 10 关节。随后在 C
 
 ## 固定演示动作 + 安全审计（15:00–15:40）
 
-**新增固定演示：二指捏（食指 + 中指与拇指对捏）**
-- 新增姿态 `pinch2`：`[0.45, -1.05, 0.55, -0.14, 1.00, 1.05, 0.10, 0.55, 0.12, 0.55]`
-- 新增 `demos/demo1_grasp/pinch_two_finger_demo.py`：open→pre_grasp→限力捏合→保持→张开，
-  支持 `--current`（默认取 350 mA）、`--hold`、`--repeat`，带 preflight 与 finally 张开
-- 真机验证：1 次循环，峰值 177 mA，温度峰值 45 ℃
+**两个固定演示（按负责人需求定稿）**
+- 姿态：`fist`（五指全屈）、`index_thumb_pinch`（食指+拇指捏合，其余三指 pip≈0.02 保持张开）
+- 脚本：`demos/demo1_grasp/fixed_demos.py --demo quick|pinch`
+  - `quick`：握拳 ↔ 张开，`--speed 1.0`，展示响应速度
+  - `pinch`：食指+拇指捏合，其余三指不动（🤌），`--speed 0.5`
+  - 均带 preflight、电流保护、`try/finally` 张开
+- 真机验证：quick 2 次（43/45 mA）、pinch 2 次（50/52 mA），温度峰值 45 ℃
+- 新增 `scripts/pre_demo_check.sh`：演示前只读预检（接口/驱动/电压/温度/错误标志）
 
 **安全加固（对应 `docs/safety_audit.md`）**
 

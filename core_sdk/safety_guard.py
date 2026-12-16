@@ -418,6 +418,16 @@ class SafeOmniHand:
             raise SafetyError(f"编码值换算失败：期望 {self.NUM_ACTIVE_JOINTS} 个角度，得到 {len(angles)}")
         return angles
 
+    def settle(self, seconds: float) -> list[float]:
+        """保持当前姿态若干秒（10 Hz 重复下发，避免通信沉默超时）。"""
+        self._require_initialized()
+        deadline = time.monotonic() + float(seconds)
+        angles = self.get_active_angles()
+        while time.monotonic() < deadline:
+            self._hand.set_all_active_joint_angles(list(angles))
+            self._sleep(0.1)
+        return angles
+
     def release(self) -> list[float]:
         """退出混控/回到纯位置控制：把当前角度重新作为位置指令下发一次。
 

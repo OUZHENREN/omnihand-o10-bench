@@ -7,10 +7,11 @@
 | 演示 | 命令 | 说明 |
 | :--- | :--- | :--- |
 | 张五指 | `sudo .venv/bin/python scripts/open_pose.py --yes` | 复位动作，演示开始/结束用 |
-| **二指捏（食指+中指）** | `sudo .venv/bin/python demos/demo1_grasp/pinch_two_finger_demo.py --yes --current 300 --hold 2` | 固定 DEMO：open→pre_grasp→限力捏合→保持→张开，可 `--repeat N` |
+| **① 快速闭合/张开** | `sudo .venv/bin/python demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 5 --speed 1.0` | 握拳 ↔ 张开，展示响应速度 |
+| **② 食指+拇指捏合** | `sudo .venv/bin/python demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 3 --speed 0.5` | 食指与拇指捏合，**其余三指保持张开**（🤌） |
 | 多形态抓取 | `sudo .venv/bin/python demos/demo1_grasp/grasp_demo.py --object 海绵块 --yes` | Demo 1 主流程 |
 
-演示前必读：[safety_audit.md](safety_audit.md) 的检查清单与值守要求。
+演示前先跑：`./scripts/pre_demo_check.sh`（只读预检）。必读：[safety_audit.md](safety_audit.md)。
 
 ## 0. 当前状态
 

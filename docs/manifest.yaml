@@ -26,6 +26,7 @@ docs:
   - { path: docs/onboarding.md,       title: 新人入门（装 WSL/VS Code/DSH）, owner: lead, audience: [all], when: 从零开始, note: 已装好可跳过 }
   - { path: docs/GIT_WORKFLOW.md,     title: Git 分支与协作,     owner: lead, audience: [all], when: 第一次提交前, note: 个人 dev/* + main 保护与里程碑合并 }
   - { path: docs/first_power_on.md,   title: 首次上电与接线,     owner: gaoyuan, audience: [gaoyuan, fenglianpeng], when: 第一次上真机, note: 接线/限流/自检/附录 }
+  - { path: docs/safety_checklist.md, title: 上机安全清单（单页）, owner: lead, audience: [all], when: 每场演示前, note: 22 项勾选 + 签字栏，可打印 }
   - { path: docs/safety_audit.md,     title: 安全审计（25 项风险）, owner: lead, audience: [all], when: 每次演示前, note: 必读 + 检查清单 }
   - { path: docs/grasp_control.md,    title: 抓取力控与标定,     owner: gaoyuan, audience: [gaoyuan], when: 调抓取参数, note: 接触判据/电流标定/1.5A 表 }
   - { path: docs/demos.md,            title: Demo 说明与分工排期, owner: lead, audience: [all], when: 规划与验收, note: W1–W4 排期 }
@@ -64,6 +65,8 @@ scripts:
   - { path: scripts/fetch_references.sh,     group: 工具, title: 拉取参考开源仓库,          owner: lead }
   - { path: scripts/install_git_hooks.sh,    group: 工具, title: 装 pre-push 钩子,           owner: lead }
   - { path: scripts/release.sh,              group: 工具, title: 打 tag + 生成 Release 说明, owner: lead }
+  - { path: print/make_chessboard.py,           group: 工具, title: 生成棋盘格 PDF,        owner: lead }
+  - { path: print/make_safety_checklist.py,     group: 工具, title: 生成安全清单 PDF,      owner: lead }
   - { path: scripts/gh_release_upload.sh,    group: 工具, title: 上传 Release 附件,          owner: lead }
   - { path: demos/demo1_grasp/grasp_demo.py,     group: Demo1, title: 抓取主流程,           owner: gaoyuan }
   - { path: demos/demo1_grasp/fixed_demos.py,    group: Demo1, title: 两个固定演示,         owner: gaoyuan }

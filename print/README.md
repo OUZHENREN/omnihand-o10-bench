@@ -35,6 +35,12 @@ python3 demos/demo2_vision_grasp/calibrate_camera.py --cols 15 --rows 10 --squar
 python3 demos/demo2_vision_grasp/calibrate_camera.py --cols 15 --rows 10 --square 0.015
 ```
 
+## 上机安全清单（每场演示前）
+
+- `safety_checklist_A4.pdf` —— **A4 一页**，22 项勾选 + 签字栏，直接打印贴在工位
+- 源文件：`docs/safety_checklist.md`；改了源文件后重新生成：
+  `python3 print/make_safety_checklist.py`
+
 ## 想生成别的尺寸
 
 ```bash

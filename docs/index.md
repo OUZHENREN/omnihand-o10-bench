@@ -34,6 +34,7 @@
 | [新人入门（装 WSL/VS Code/DSH）](onboarding.md) | 负责人 | 所有人 | 从零开始 | 已装好可跳过 |
 | [Git 分支与协作](GIT_WORKFLOW.md) | 负责人 | 所有人 | 第一次提交前 | 个人 dev/* + main 保护与里程碑合并 |
 | [首次上电与接线](first_power_on.md) | 高源 | 高源、冯连鹏 | 第一次上真机 | 接线/限流/自检/附录 |
+| [上机安全清单（单页）](safety_checklist.md) | 负责人 | 所有人 | 每场演示前 | 22 项勾选 + 签字栏，可打印 |
 | [安全审计（25 项风险）](safety_audit.md) | 负责人 | 所有人 | 每次演示前 | 必读 + 检查清单 |
 | [抓取力控与标定](grasp_control.md) | 高源 | 高源 | 调抓取参数 | 接触判据/电流标定/1.5A 表 |
 | [Demo 说明与分工排期](demos.md) | 负责人 | 所有人 | 规划与验收 | W1–W4 排期 |
@@ -92,6 +93,8 @@
 | `scripts/fetch_references.sh` | 拉取参考开源仓库 | 负责人 |
 | `scripts/install_git_hooks.sh` | 装 pre-push 钩子 | 负责人 |
 | `scripts/release.sh` | 打 tag + 生成 Release 说明 | 负责人 |
+| `print/make_chessboard.py` | 生成棋盘格 PDF | 负责人 |
+| `print/make_safety_checklist.py` | 生成安全清单 PDF | 负责人 |
 | `scripts/gh_release_upload.sh` | 上传 Release 附件 | 负责人 |
 | `print/make_chessboard.py` | 生成棋盘格标定板 PDF | 负责人 |
 

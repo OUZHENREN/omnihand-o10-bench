@@ -228,24 +228,72 @@ safety:
 
 ## 9. CAN-FD 模块到货后怎么切
 
-1. 向商家索取资料，确认切到 **CANable / PCAN 免驱模式**，核对 **120 Ω 终端电阻**拨码。
-2. 接线改成：
+### 9.1 总图（把 XT30 那条路保持不变，只加一条 CAN 信号线）
 
 ```text
-[笔记本] ──USB3.0延长线── [隔离 CAN-FD 模块] ──绿端子 H/L── [线束 CAN_H/CAN_L]
-                                                        （H 对 H、L 对 L，切勿接反）
-[手] ← XT30 ← 稳压电源 24V/1.50A（不变）
+                 ┌── XT30 ─────▶ 稳压电源 24.00V / 1.50A      （和之前完全一样）
+[手 · 腕部接口] ─┤
+                 └── CAN 两根细线 ──▶ MiniCANFD 绿色端子 H / L
+
+[MiniCANFD 的 USB-A 插头] ──▶ 笔记本（或 1.5 m 延长线）
 ```
 
-3. 拔掉 Type-C 通讯线，收回原盒。
-4. 软件侧：
+三条边界：
+- **XT30 只走电源**，绝不能接到绿色端子上；
+- **绿色端子只走 CAN 信号**，只有两根线（H、L），第三位 GND 一般不接；
+- **Type-C 数据线要拔掉**，两个通信通道不能同时用。
+
+### 9.2 手线束的 CAN 端长什么样？对症处理
+
+| 你看到的 | 处理 |
+| :--- | :--- |
+| **两根裸线**（已剥皮/带压线头） | 直接拧进绿色端子：一根 H、一根 L |
+| **小白色插头（2 针）** | 需要转接。最省事：买一根"2P 插头 → 免螺丝端子"转接线；或临时剪掉插头剥线（先拍照记录线序） |
+| **插头但不确定是不是 CAN** | 线束网套上贴纸通常印有芯线定义；拍照问商家最稳 |
+
+**H/L 接反不会烧板**，只是通信不上。所以可以"接上→看总线→没数据→交换两根→再看"。
+
+### 9.3 终端电阻与固件模式
+
+1. **120 Ω**：链路两端各一个。MiniCANFD 上一般有拨码/跳线，按商家资料拨到 ON；
+   手那端若内置终端电阻则不用动。短线（<30 cm）先按"适配器开 120 Ω"试。
+2. **固件模式**：必须是 `candleLight / gs_usb`（或 PCAN 模式）。
+   判断：Windows 里若显示成 **CH340 串口 / ST 虚拟串口**，说明是私有串口固件，需要按商家说明切换或刷固件；
+   若显示"未知设备"反而正常——等 WSL 的 `gs_usb` 接管。
+
+### 9.4 挂载与验证
+
+```powershell
+usbipd list                       # 找新设备（不是 1-4 那只手）
+usbipd bind --busid <新BUSID>     # 管理员，一次
+usbipd attach --wsl --busid <新BUSID>
+```
 
 ```bash
+sudo modprobe gs_usb
+dmesg | tail -20                 # 期望看到 gs_usb 绑定 + can0 注册
 ./scripts/bringup_can.sh
-python3 scripts/check_hardware.py                 # 默认 socketcan
+./scripts/can_diag.sh            # 驱动/接口/参数 + 抓 2 秒总线
 ```
 
-配置里 `connection` 保持 `socketcan` 即可。
+`can_diag.sh` 第 5 步若**抓不到任何帧**，按顺序查：
+1. 手是否上电（24 V、≈0.20 A）；
+2. H/L 是否接反 → 交换两根再抓；
+3. 适配器 120 Ω 是否打开；
+4. 适配器是否工作在 gs_usb 模式（`lsusb` 应能看到设备）。
+
+### 9.5 切换后的配置
+
+```yaml
+connection: socketcan
+safety:
+  min_command_interval: 0.0     # 不再受 USB 丢包限制
+```
+
+```bash
+python3 scripts/check_hardware.py            # 期望 Arbitration/Data Bitrate = 1Mbps / 5Mbps
+python3 scripts/open_pose.py --speed-scale 0.5
+```
 
 ---
 

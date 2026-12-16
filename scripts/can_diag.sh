@@ -4,6 +4,11 @@
 set -uo pipefail
 IFACE="${1:-can0}"
 
+# candump / modprobe 需要 root；非 root 时自动提权重跑一次
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo -E bash "$0" "$@"
+fi
+
 echo "── 1. 内核模块 ────────────────────────────"
 if lsmod | grep -q gs_usb; then
     echo "✅ gs_usb 已加载（CANable / candleLight 类适配器）"

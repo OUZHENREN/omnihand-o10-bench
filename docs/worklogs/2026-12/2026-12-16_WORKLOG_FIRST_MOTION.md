@@ -141,6 +141,24 @@ H/L 对调后 CAN 应答恢复，`check_hardware` 读满 10 关节。随后在 C
 
 测试：95 项通过。
 
+## 软件补齐：力控 / 标定 / 冒烟（14:00–14:40）
+
+| 项 | 交付 |
+| :--- | :--- |
+| 力/电流闭环 | `get_currents` / `hold_with_current`（`mix_control_by_pt`）/ `close_until_contact` / `release`；角度↔编码换算封装 |
+| 夹持标定 | `scripts/calibrate_grasp.py` + `docs/grasp_control.md`（含 1.50 A 实测记录表） |
+| 姿态标定 | `scripts/calibrate_poses.py` → `config/poses.yaml`，`get_pose` 自动优先标定值 |
+| 中途反馈 | stream 模式每 N 周期读电流，超阈值提前停止（`last_move_info`） |
+| 冒烟 | `scripts/smoke_real.sh`（默认只读，`--move` 才动） |
+| 文档修正 | AGENTS.md 的 SDK demo 路径改为实际 `third_party/omnihand_sdk/linux/...` |
+
+踩坑：官方 Solver 的 `active_joint_pos_to_actuator_input` 收到 numpy 标量会**静默返回空向量**，
+必须传纯 Python `float`——已在封装里强制转换并加断言。
+
+测试：102 项通过（fake hand）。
+
+真机验证受阻：验证时手已断电/掉线（`ERROR-PASSIVE`、设备信息全空、0 mV），待恢复后补测。
+
 ## 限制 / 风险
 
 - **USB 直连不适合精细操作**：控制频率实测量级 ~8 Hz，且回读会先回显指令值；

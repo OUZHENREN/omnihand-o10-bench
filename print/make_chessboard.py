@@ -46,8 +46,10 @@ def main() -> int:
     y0 = (page_h - bh) / 2 + 9
 
     def draw(ax):
-        ax.set_xlim(0, page_w); ax.set_ylim(0, page_h)
-        ax.set_aspect("equal"); ax.axis("off")
+        ax.set_xlim(0, page_w)
+        ax.set_ylim(0, page_h)
+        ax.set_aspect("equal")
+        ax.axis("off")
         for r in range(rows):
             for c in range(cols):
                 if (r + c) % 2 == 0:
@@ -67,7 +69,8 @@ def main() -> int:
         ax.plot([x0, x0 + 100], [y0 - 26, y0 - 26], color="black", lw=1.2)
         ax.text(x0 + 103, y0 - 27.5, "100 mm", fontsize=7, va="top")
 
-    outdir = Path(args.outdir); outdir.mkdir(parents=True, exist_ok=True)
+    outdir = Path(args.outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
     stem = f"chessboard_{args.paper}_{args.inner_cols}x{args.inner_rows}_{args.square_mm:g}mm"
     pdf_path = outdir / f"{stem}.pdf"
     png_path = outdir / f"{stem}_preview.png"
@@ -75,11 +78,13 @@ def main() -> int:
     with PdfPages(pdf_path) as pdf:
         fig = plt.figure(figsize=(page_w * MM, page_h * MM))
         draw(fig.add_axes([0, 0, 1, 1]))
-        pdf.savefig(fig, dpi=300); plt.close(fig)
+        pdf.savefig(fig, dpi=300)
+        plt.close(fig)
 
     fig = plt.figure(figsize=(page_w * MM, page_h * MM), dpi=140)
     draw(fig.add_axes([0, 0, 1, 1]))
-    fig.savefig(png_path, dpi=140, facecolor="white"); plt.close(fig)
+    fig.savefig(png_path, dpi=140, facecolor="white")
+    plt.close(fig)
 
     print(f"✅ {pdf_path}  （{bw:.0f}×{bh:.0f} mm 板面，{args.paper} 横向）")
     print(f"   预览 {png_path}")

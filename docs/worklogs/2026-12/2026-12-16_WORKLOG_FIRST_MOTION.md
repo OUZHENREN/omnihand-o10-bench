@@ -241,6 +241,69 @@ PCAN 模式不支持 loopback 等。
 验证：`check_hardware.py` 免密通过（24000 mV / 10 关节）；`MUJOCO_GL=egl` 与 `osmesa` 均渲染成功；
 `sim/train_smoke.py` PPO 32 步 0.1 s 完成；112 项测试通过。
 
+
+## 晚间收尾：发布 / 打印件 / 台账 / 流程简化（17:00–19:15）
+
+### 发布链路
+
+| 动作 | 结果 |
+| :--- | :--- |
+| 合并 PR #5/#6/#7，main 更新 | `main = 0107e40`（含全部今日改动） |
+| 打 tag `v0.2.0` + Release | 附件 `omnihand_sdk_v1.1.13.zip`（76.18 MB）+ `requirements-lock.txt` 已上传 |
+| 打 tag `v0.2.1` + Release | 说明自动生成（管理台账/开工手册/棋盘格） |
+| 修复大文件上传 408 | `gh_release_upload.sh` 改为复用已有 Release + 3 次重试 + 关 `Expect:` |
+
+### 发现的坑（重要）
+
+1. **脚本在 git 里全是 100644**：师弟 clone 后 `./scripts/*.sh` 直接 Permission denied。
+   修复：`git update-index --chmod=+x` 修正 21 个脚本，并在 CI 加"执行位检查"。
+   注意：本机 `core.fileMode=false`，`chmod` 不会进 git，必须用 `update-index --chmod`。
+2. **`requirements-lock.txt` 含本地路径**（`omnihand @ file:///home/oy/...`），师弟装必炸。
+   修复：`export_env.sh` 过滤本项目/官方包/torch；重生成 129 个包、0 本地路径；
+   文档补充"先装 torch 再装 lock"（否则拉 2 GB CUDA 版）。
+3. tag `v0.2.1` 建在 `dev/lead`（合并前），但该提交已在 main 历史内，内容一致，未重打。
+
+### 打印件（相机标定）
+
+`print/` 生成三张 A4/A3 棋盘格 + 通用生成器 `make_chessboard.py`：
+
+| 文件 | 纸张 | 内角点 | 方格 |
+| :--- | :--- | :--- | :--- |
+| `chessboard_A4_9x6_25mm.pdf` | A4 横向 | 9×6 | 25 mm（默认） |
+| `chessboard_A3_15x10_20mm.pdf` | A3 横向 | 15×10 | 20 mm |
+| `chessboard_A4_15x10_15mm.pdf` | A4 横向 | 15×10 | 15 mm（无 A3 备用） |
+
+要求 100% 实际大小打印，打完量一格校验；已复制到 `C:\Users\Public\`。
+
+### 文档管理（台账化）
+
+- `docs/manifest.yaml` 为唯一事实来源 → `scripts/doc_index.py --write` 生成 `docs/index.md`；
+  CI 跑 `--check`，漏登记/文件缺失/台账过期直接红。
+- `docs/index.md`：阶段状态 / 分工 / 文档台账（负责人·受众·时机）/ 脚本台账 / 每日流程 / 关键决策。
+- `docs/decisions.md`：D1–D8（CAN-FD、stream 50Hz、混控不可用、无触觉、Python、分支、温度、接触判据）。
+- `docs/kickoff.md`：师弟第一天 3 步 + 第一周任务 + 命令速查 + 安全红线。
+- 修掉 4 处与新版排期的矛盾（AGENTS/demos/readiness/open_source 仍写"Demo2/3 暂停"）。
+
+### 流程简化（按负责人要求）
+
+今天为了合并反复手动点 PR 太繁琐。改为：**本地随时 commit 存档，远程只在"一块功能做完"时 push，main 只在里程碑合并一次**。
+删除 `dev/integration`，取消 `feat/*`；建议关闭 `protect-main` 规则集。
+
+### 验证
+
+```text
+ruff check .              ✅
+pytest                    ✅ 112 passed（干净 venv 同样 112 passed）
+doc_index.py --check      ✅ 台账一致
+check_md_links.py         ✅
+干净 clone（dev/lead）    ✅ 执行位 755、112 passed、编译通过
+```
+
+### 真机
+
+只读状态：24.00 V / 0.105 A / 2.52 W 待机（晚间未做动作）。
+线束加固待办：端子拧紧 + 电工胶布 + CAN/电源分束。
+
 ## 限制 / 风险
 
 - **USB 直连不适合精细操作**：控制频率实测量级 ~8 Hz，且回读会先回显指令值；
@@ -252,7 +315,8 @@ PCAN 模式不支持 loopback 等。
 
 ## 下一步
 
-1. 采购 GH1.25 3P / PH2.0 带线插头（或混装包），把手的 CAN 接到 MiniCANFD 的 H / L。
-2. 接好后：`can_diag.sh` 抓包 → `check_hardware.py`（socketcan），确认 `Arbitration/Data Bitrate = 1 Mbps / 5 Mbps`。
-3. 通过后把 `safety.min_command_interval` 调回 0，重测张开/闭合速度（应明显快于 USB）。
-4. 录一段正常动作视频，向导师申请拓竹 A1。
+1. 明天 W1 开始：高源 `bootstrap.sh --role real` 复跑全部动作 + 底座 CAD；冯连鹏 `--role sim` + 关节映射。
+2. 关闭 `protect-main` 规则集（Settings → Rules → Rulesets → Disable），以后里程碑本地合并后直接推 main。
+3. 打印棋盘格（`print/` 三张，A4 9×6 25 mm 为默认），相机到货后做 `calibrate_camera.py`。
+4. 线束加固：绿色端子拧紧 + PVC 电工胶布缠 3–4 层 + CAN 与 XT30 分束固定（避免拉力落在铜丝上）。
+5. 长期：GH1.25 3P / PH2.0 带线插头到货后替换剪线接法。

@@ -19,9 +19,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="OmniHand 2025 SocketCAN Smoke Test")
     parser.add_argument("--config", default="config/o10_config.yaml", help="配置文件路径")
     parser.add_argument("--open-pose", action="store_true", help="是否执行轻载平滑张开测试")
+    parser.add_argument(
+        "--connection",
+        default=None,
+        choices=["socketcan", "zlgcan", "usb"],
+        help="覆盖配置里的连接方式",
+    )
     args = parser.parse_args()
 
-    hand = SafeOmniHand.from_yaml(args.config)
+    hand = SafeOmniHand.from_yaml(args.config, connection=args.connection)
     if not hand.init():
         print("❌ 初始化失败：请检查 24V 供电、can0 状态及 CAN_H/CAN_L 接线。", file=sys.stderr)
         return 1

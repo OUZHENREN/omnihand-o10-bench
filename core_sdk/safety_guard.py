@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import math
+import os
 import time
 import warnings
 from collections.abc import Callable, Sequence
@@ -42,6 +43,9 @@ else:  # pragma: no cover - 取决于环境
 
 
 SUPPORTED_CONNECTIONS = frozenset({"socketcan", "zlgcan", "usb"})
+
+# move_to 的停滞判定：连续这么久没有推进就认为卡住（比单纯等超时更早止损）
+STALL_TIMEOUT = 2.0
 
 
 class SafetyError(RuntimeError):
@@ -156,7 +160,9 @@ class SafeOmniHand:
             max_joint_speed_rad_s=safety.get(
                 "max_joint_speed_rad_s", DEFAULT_MAX_JOINT_SPEED
             ),
-            connection=connection or cfg.get("connection", "socketcan"),
+            connection=connection
+            or os.environ.get("OMNIHAND_CONNECTION")
+            or cfg.get("connection", "socketcan"),
             canfd_device_id=cfg.get("canfd_device_id", 0),
             canfd_channel_id=cfg.get("canfd_channel_id", 0),
             uart_port=cfg.get("uart_port", "/dev/ttyACM0"),
@@ -283,10 +289,15 @@ class SafeOmniHand:
             (abs(tgt - cur) / limit for cur, tgt, limit in zip(start, target, step_limits, strict=True)),
             default=0.0,
         )
-        budget = timeout_s if timeout_s is not None else planned_cycles * dt + 5.0
-        deadline = time.monotonic() + budget
+        # 预算按"指令周期 × 余量"给：真机伺服有跟随滞后，按标称 dt 算会偏紧
+        # （首次 USB 直连实测：39 个指令周期实际用了 6 s+）。
+        budget = timeout_s if timeout_s is not None else planned_cycles * dt * 5.0 + 5.0
+        started = time.monotonic()
+        deadline = started + budget
 
         commands: list[float] = []
+        best_remaining = float("inf")
+        last_progress = started
         while True:
             current = self.get_active_angles()
             if len(current) != self.NUM_ACTIVE_JOINTS:
@@ -296,6 +307,7 @@ class SafeOmniHand:
 
             commands = []
             reached = True
+            remaining = 0.0
             for cur, tgt, limit in zip(current, target, step_limits, strict=True):
                 diff = tgt - cur
                 if abs(diff) <= limit:
@@ -303,14 +315,27 @@ class SafeOmniHand:
                 else:
                     commands.append(cur + math.copysign(limit, diff))
                     reached = False
+                    remaining = max(remaining, abs(diff) / limit)
 
             self._hand.set_all_active_joint_angles(commands)
+            now = time.monotonic()
             if reached:
                 return commands
 
-            if time.monotonic() > deadline:
+            # 进度跟踪：连续 2 s 没有明显推进，说明卡住/未跟随，早停下来比等到超时好
+            if remaining < best_remaining - 0.5:
+                best_remaining = remaining
+                last_progress = now
+            elif now - last_progress > STALL_TIMEOUT:
                 raise SafetyError(
-                    f"move_to 超时（{budget:.1f}s）：关节没有按预期跟随，请检查供电、CAN 与是否被卡住。"
+                    f"move_to 停滞（{STALL_TIMEOUT:.0f}s 无推进）：关节可能被卡住或未按指令跟随，"
+                    "请立即检查手周围是否有阻挡，并断电排查。"
+                )
+
+            if now > deadline:
+                raise SafetyError(
+                    f"move_to 超时（{budget:.1f}s，已执行 {now - started:.1f}s）："
+                    "关节没有在预期时间内到位，请检查供电、连接与是否被卡住。"
                 )
             self._sleep(dt)
 

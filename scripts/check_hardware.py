@@ -95,15 +95,16 @@ def main() -> int:
 
     print("\n[提示] 读回角度若普遍越界，优先怀疑 hand_type 配反或关节映射不一致。")
 
-    if problems or not hand_type_ok:
+    if problems:
         print("\n⚠️ 检测到越界关节：", file=sys.stderr)
         for item in problems:
             print(f"   - {item}", file=sys.stderr)
         return 2
 
     if not hand_type_ok:
-        print(f"\n⚠️ 手型待人工确认：{hand_type_msg}", file=sys.stderr)
-        return 3
+        # 设备不上报手型属于常态（不影响读写），只做人工核对提醒，不阻塞后续动作。
+        print(f"\n⚠️ 手型需人工确认：{hand_type_msg}", file=sys.stderr)
+        print("   （已按配置继续，上动作前请确认实物是右手）", file=sys.stderr)
 
     print("\n✅ 自检通过（未驱动任何电机）")
     return 0

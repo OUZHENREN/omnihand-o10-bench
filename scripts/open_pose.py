@@ -18,9 +18,15 @@ def main() -> int:
     parser.add_argument("--speed-scale", type=float, default=None,
                         help="速度放缩系数，默认取配置文件（1.0 = 官方速度限制）")
     parser.add_argument("--yes", action="store_true", help="跳过人工确认（仅限无人值守场景）")
+    parser.add_argument(
+        "--connection",
+        default=None,
+        choices=["socketcan", "zlgcan", "usb"],
+        help="覆盖配置里的连接方式（usb = Type-C 直连过渡方案）",
+    )
     args = parser.parse_args()
 
-    hand = SafeOmniHand.from_yaml(args.config)
+    hand = SafeOmniHand.from_yaml(args.config, connection=args.connection)
     if not hand.init():
         print("❌ 无法连接灵巧手，请检查 can0 与供电。", file=sys.stderr)
         return 1

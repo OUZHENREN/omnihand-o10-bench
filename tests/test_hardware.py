@@ -106,3 +106,17 @@ def test_hand_type_verdict_accepts_match_and_absent():
 
     assert hand_type_verdict("RIGHT", "RIGHT")[0] is True
     assert hand_type_verdict(None, "RIGHT")[0] is True
+
+
+def test_reported_hand_type_handles_bracketed_device_info():
+    from core_sdk.hardware import reported_hand_type
+
+    # 真实设备信息的格式：制表符 + 方括号
+    text = "\t[Hand Device ID: 1]\n\t[Hand Type: Unknown]\n"
+    assert reported_hand_type(text) == "UNKNOWN"
+
+
+def test_reported_hand_type_handles_right_in_brackets():
+    from core_sdk.hardware import reported_hand_type
+
+    assert reported_hand_type("[Hand Type: Right]\n") == "RIGHT"

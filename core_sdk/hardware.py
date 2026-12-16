@@ -7,7 +7,10 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
+
+_HAND_TYPE_RE = re.compile(r"Hand Type:\s*([^\]\n\r]*)")
 
 
 def _safe_call(obj: Any, name: str, *args: Any) -> Any:
@@ -62,13 +65,13 @@ def reported_hand_type(device_info: Any) -> str | None:
     """
     if device_info is None:
         return None
-    text = str(device_info)
-    marker = "Hand Type:"
-    if marker not in text:
+    # 设备信息是多行文本，字段形如 "\t[Hand Type: Unknown]"；用正则取到 ] 或换行为止，
+    # 避免把括号带进值里（曾导致 "UNKNOWN]" 被误判为手型不一致）。
+    match = _HAND_TYPE_RE.search(str(device_info))
+    if match is None:
         return None
-    tail = text.split(marker, 1)[1].strip()
-    value = tail.splitlines()[0].strip() if tail else ""
-    return value.upper() if value else None
+    value = match.group(1).strip().upper()
+    return value or None
 
 
 def hand_type_verdict(reported: str | None, configured: str) -> tuple[bool, str]:

@@ -8,8 +8,7 @@
       "command": "./scripts/self_check.sh",
       "problemMatcher": [],
       "group": {
-        "kind": "build",
-        "isDefault": true
+        "kind": "build"
       }
     },
     {
@@ -210,6 +209,30 @@
       "command": "source .venv/bin/activate && python3 scripts/check_hardware.py",
       "options": {
         "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "DSH: 启动 Web",
+      "detail": "运行 dsh web；终端里会打印地址（默认 http://127.0.0.1:3080）。",
+      "type": "shell",
+      "command": "dsh",
+      "args": [
+        "web"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "focus": false,
+        "panel": "dedicated",
+        "clear": true,
+        "group": "dsh-web"
       },
       "problemMatcher": []
     }

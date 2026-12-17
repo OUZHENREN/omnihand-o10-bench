@@ -15,12 +15,16 @@
 **文件**
 - [O10_Stand_Base.step](O10_Stand_Base.step)：底座实体（mm，单实体）
 - [O10_Stand_Base.stl](O10_Stand_Base.stl)：打印网格，底脚 Z=0，按模型姿态直接切片
-- [O10_Stand_Base_preview.png](O10_Stand_Base_preview.png)：底座 + 官方转接法兰装配示意（灰色为官方参考件，未随本目录提供）
+- [O10_Stand_Assembly.step](O10_Stand_Assembly.step)：底座 + 官方连接法兰的装配（已按装配位置摆好）
+- [O10_Stand_Base_preview.png](O10_Stand_Base_preview.png)：底座 + 官方转接法兰装配示意（灰色为官方参考件）
 - [O10_Stand_Base_iso.png](O10_Stand_Base_iso.png)：底座等轴测
 - [O10_Stand_Base_rear.png](O10_Stand_Base_rear.png)：背面走线槽
 - [O10_Stand_Base_section.png](O10_Stand_Base_section.png)：半剖，检查中心走线与 C 形槽
+- [official/](official/README.md)：官方 O10 天机转接法兰（小号）参考模型，含 `SLDPRT`、`STEP`、`STL`；来源与再分发说明见该目录 README
 
 ![底座 + 官方连接法兰装配示意](O10_Stand_Base_preview.png)
+
+官方连接法兰已一并导出到 [official/](official/README.md)（`SLDPRT` / `STEP` / `STL`，几何未改动）；`O10_Stand_Assembly.step` 中按“法兰 ISO 侧朝下、腕侧朝上”放置。官方参考件为用户提供，对外再分发前请确认来源和授权。
 
 ### 尺寸与接口（mm）
 
@@ -56,7 +60,7 @@
 
 ### 装配校验
 
-- 用官方 `O10_Flange_Small.step` 做装配检查：Φ31.5 凸台进入 Φ32.0 沉台；法兰 ISO 面与顶盘贴平；4×M6 孔位同为 PCD 50 / 45°；Φ26 对 Φ27；CAD 无干涉。
+- 用官方 [O10_Flange_Small.step](official/O10_Flange_Small.step) 做装配检查：Φ31.5 凸台进入 Φ32.0 沉台；法兰 ISO 面与顶盘贴平；4×M6 孔位同为 PCD 50 / 45°；Φ26 对 Φ27；CAD 无干涉。
 - 先前按通用 OmniHand 手册里的 4×M4 手腕接口比对该法兰，不适用于这次“天机”连接法兰；以你提供的官方 PDF / README 为准，法兰本身不需要改。底座只使用它的 ISO 9409-1-50-4-M6 一侧。
 
 ### 待确认 / 需注意

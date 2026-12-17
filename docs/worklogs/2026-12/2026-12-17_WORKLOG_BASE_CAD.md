@@ -10,7 +10,7 @@
 
 | 项目 | 结果 |
 | :--- | :--- |
-| 文件 | `cad/O10_Stand_Base.step`（单实体，mm）、`cad/O10_Stand_Base.stl` |
+| 文件 | `cad/O10_Stand_Base.step`（单实体，mm）、`cad/O10_Stand_Base.stl`、`cad/O10_Stand_Assembly.step` |
 | 外形 | 180 × 140 × 100 mm；底板 180×140×12、R12；顶面 Z=100 |
 | 顶部接口 | 4× M6 热熔螺母，PCD50，45°/135°/225°/315°，孔 Φ8.0×深14；4× M6×20 |
 | 定位 | Φ32.0×2.2 沉台（配官方法兰 Φ31.5×1.8 凸台；FDM 留间隙） |
@@ -22,8 +22,14 @@
 ## 校验
 
 - 用官方 `O10_Flange_Small.step` 装配：Φ31.5 凸台进入 Φ32.0 沉台；法兰 ISO 面与顶盘贴平；4×M6 同 PCD50/45°；Φ26 对 Φ27；**CAD 无干涉**。
-- 底座导出为单实体，体积约 466 cm³；官方 flange 未随本目录提交，装配图中灰色件仅作示意。
+- 底座导出为单实体，体积约 466 cm³；官方连接法兰也已导出到 `cad/official/`（SLDPRT/STEP/STL，几何未改动），并生成 `cad/O10_Stand_Assembly.step`（底座 + 法兰，按装配位置放置）。
 - 法兰原有的腕侧（φ38.2、双 16 mm 槽、4×φ3.3）没有改动；底座只接其 ISO 侧。
+
+## 官方连接法兰导出
+
+- 将用户提供的官方连接法兰原文件复制到 `cad/official/`：`O10_Flange_Small.SLDPRT`、`.step`、`.stl`；未改几何。
+- 新增 `cad/O10_Stand_Assembly.step`：底座在原点，法兰按 ISO 侧朝下、腕侧朝上放置；两个装配件在 STEP 中保留独立名称。
+- 官方参考件未标注许可证；对外再分发前需确认来源和智元机器人授权（已在 `cad/official/README.md` 记录）。
 
 ## 待确认 / 下一步
 
@@ -37,4 +43,6 @@
 
 - `cad/README.md`：底座尺寸、打印、装配和注意事项
 - `cad/O10_Stand_Base.step`、`cad/O10_Stand_Base.stl`
+- `cad/O10_Stand_Assembly.step`（底座 + 官方连接法兰）
+- `cad/official/`（用户提供的官方连接法兰 SLDPRT/STEP/STL 及来源说明）
 - `cad/O10_Stand_Base_preview.png`、`_iso.png`、`_rear.png`、`_section.png`

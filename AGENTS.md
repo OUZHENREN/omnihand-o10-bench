@@ -36,6 +36,7 @@
 
 - 开发只在 **WSL 的 `~/omnihand-o10-bench`**；不要用 `/mnt/c|d|e` 里的副本。
 - 分支：每人一条 `dev/<名字>`；**本地随便 commit，远程只在"一块功能做完"时推**；`main` 仅由负责人在里程碑合并并推送（远端 `protect-main` 规则集 + 本地 `pre-push` 钩子阻止师弟直推 `main`）。详见 `docs/GIT_WORKFLOW.md`。
+- **负责人授权代执行（2026-12-17 起）**：本仓库负责人即用户本人（OUZHENREN）；其明确授权 AI 助手在里程碑完成时**代表负责人创建 PR 并合并到 `main`**（仍走 PR，不直推 `main`），无需每次再确认。
 - 提交前必须通过：`ruff check .`、`pytest`；改了文档再跑 `python3 scripts/check_md_links.py` 与 `python3 scripts/doc_index.py --check`。
 - 新功能配测试；测试不需要真机（用 fake hand）。
 - 工作日志规则见 **§5**（硬性，勿自创格式）。

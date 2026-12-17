@@ -29,6 +29,8 @@
 | 15:40 | 方案确定：系统 python 不加 cap（会破坏 ROS `rclpy`）→ 复制为 `.venv/bin/python3-cap` 单独加能力 | venv `python3` 指向该副本 |
 | 15:45 | 新增 `scripts/fix_can_capability.sh`（幂等恢复）与 `scripts/canpy.sh`（显式入口） | 免密创建 CAN raw socket 成功 |
 | 20:50 | 清理根目录误留的 `py-cap`；补登记台账 / FAQ；补写本节日志 | 台账一致、链接通过 |
+| 21:30 | 负责人反馈 Obsidian 里看不到今日日志 | 定位：兜底分支 PowerShell 吞 stdin，只同步了第一篇 |
+| 21:49 | 重写 `sync_obsidian.sh`（重试+校验+索引+分组修复）并重跑 | 5 日志 + 6 规划 + 索引全部写入，字节核对一致 |
 
 ## 三、分节详情
 
@@ -99,6 +101,25 @@ socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)   # ✅ 创建成�
 当前 `can0` 不存在是适配器未 attach（`bringup_can.sh` 会自动挂载），与能力无关。
 
 **清理**：根目录误留的实验文件 `py-cap`（8 MB 副本）与最初的 `canpy` 已整理——后者移到 `scripts/canpy.sh` 并登记台账。
+
+### 3.6 Obsidian 只同步了一篇（21:30–21:50）
+
+**现象**：负责人反馈 `H:\...\06_omnihand灵巧手开发` 里看不到今天的日志。
+
+**排查**：
+- `H:` 在 WSL 里没挂载（`/mnt/h` → No such device），走的是 PowerShell 兜底分支；
+- 兜底分支里 `copy_win` 在 `while read` 循环内调用 `powershell.exe`，**PowerShell 吞掉了循环的 stdin**，导致只处理第一篇就退出；
+- 更早还有一层：`grep '\t工作日志/'` 用了字面量反斜杠，分组过滤不生效；
+- 索引因此完全没生成（`00_索引.md` 停在 12-16）。
+
+**修复**（重写 `scripts/sync_obsidian.sh`）：
+1. PowerShell 调用加 `< /dev/null`，不再吞 stdin；
+2. 分组用 bash `case/[[ ]]` 前缀匹配，不再依赖 grep 转义；
+3. 逐文件 **3 次重试 + `Test-Path` 校验**（失败计数、退出码 3）；
+4. 兜底分支也生成 `00_索引.md`（先写临时文件再复制）；
+5. 输出每个文件的 ✅/❌，便于核对。
+
+**验证**：重跑后 5 个日志 + 6 份规划 + 索引全部 ✅；再用 PowerShell 按字节核对，四个日志大小与仓库完全一致（含 12-17 的 9412 B）。
 
 ## 验证
 

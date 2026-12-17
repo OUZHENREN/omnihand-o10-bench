@@ -1,78 +1,21 @@
 #!/usr/bin/env bash
-# 把工作日志和几份规划文档同步到 Obsidian 库（轻量版）。
-# 注意：Obsidian 不能直接打开 WSL 的 \\wsl.localhost 路径（UNC 无法监视，会报 EISDIR），
-# 所以只把日志/规划镜像到 Windows 云盘 vault；仓库文档请直接用 VS Code 看。
+# 把工作日志和几份规划文档同步到 Obsidian 库。
+# Obsidian 不能直接打开 WSL 的 \\wsl.localhost 路径（UNC 无法监视），所以只镜像到 Windows 云盘。
+# /mnt/h 挂载失效时自动走 Windows 侧 PowerShell 兜底（逐文件重试 + 校验）。
 # 用法：./scripts/sync_obsidian.sh [目标目录]
-set -euo pipefail
+set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VAULT="${1:-${OMNIHAND_OBSIDIAN_VAULT:-}}"
 if [ -z "${VAULT}" ]; then
-    echo "❌ 未指定 Obsidian 目标目录。" >&2
-    echo "   用法：./scripts/sync_obsidian.sh /path/to/your/obsidian/folder" >&2
-    echo "   或在 ~/.bashrc 中设置：export OMNIHAND_OBSIDIAN_VAULT=\"/mnt/h/你的库路径/omnihand\"" >&2
+    echo "❌ 未指定 Obsidian 目标目录（或 OMNIHAND_OBSIDIAN_VAULT 未设置）" >&2
     exit 2
 fi
 
-# 云盘在 WSL 的 9p 挂载会偶发失效（"No such device"）。
-# 若目标是 /mnt/<盘符>/... 且挂载不可用，改用 Windows 侧 Copy-Item 写入。
 PS="${PS:-/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe}"
-if [ ! -d "${VAULT}" ]; then
-    if [[ "${VAULT}" =~ ^/mnt/([a-zA-Z])/(.*)$ ]] && [ -x "${PS}" ]; then
-        DRIVE="${BASH_REMATCH[1]^}"
-        SUBPATH="${BASH_REMATCH[2]}"
-        WIN="${DRIVE}:\\${SUBPATH//\//\\}"
-        echo "⚠️ ${VAULT} 挂载不可用，改用 Windows 侧写入：${WIN}"
-        copy_win() {
-            local src="$1" dst="$2"
-            local tmp="${TMPDIR:-/tmp}/obs_$$_$(basename "$dst")"
-            cp "$src" "$tmp"
-            "${PS}" -NoProfile -Command "\$d='$WIN\\$dst'; New-Item -ItemType Directory -Force -Path (Split-Path -Parent \$d) > \$null; Copy-Item -LiteralPath '$(wslpath -w "$tmp")' -Destination \$d -Force" >/dev/null
-            rm -f "$tmp"
-        }
-        copy_win "${REPO_ROOT}/docs/worklogs/README.md" "工作日志\\README.md"
-        ( cd "${REPO_ROOT}/docs/worklogs"; find . -type f -name '*.md' ! -name README.md -print0 |
-          while IFS= read -r -d '' f; do
-              rel="${f#./}"; copy_win "${f}" "工作日志\\${rel//\//\\}"
-          done )
-        copy_win "${REPO_ROOT}/docs/demos.md" "规划\\项目排期与Demo分工.md"
-        copy_win "${REPO_ROOT}/docs/readiness.md" "规划\\上机就绪清单.md"
-        copy_win "${REPO_ROOT}/docs/GIT_WORKFLOW.md" "规划\\Git协作规范.md"
-        copy_win "${REPO_ROOT}/docs/todos/lead.md" "规划\\负责人待办.md"
-        copy_win "${REPO_ROOT}/docs/first_power_on.md" "规划\\首次上电与接线.md"
-        copy_win "${REPO_ROOT}/docs/sdk_install.md" "规划\\官方SDK安装.md"
-        echo "✅ 已通过 Windows 写入（索引未更新，挂载恢复后再跑一次本脚本即可）"
-        exit 0
-    fi
-    echo "❌ 找不到 Obsidian 目录：${VAULT}" >&2
-    echo "   修复：sudo umount /mnt/h && sudo mount -t drvfs H: /mnt/h" >&2
-    echo "   或把目标目录作为第一个参数传入。" >&2
-    exit 1
-fi
 
-mkdir -p "${VAULT}/工作日志" "${VAULT}/规划"
-
-echo "[1/3] 工作日志 → ${VAULT}/工作日志/"
-(
-    cd "${REPO_ROOT}/docs/worklogs"
-    find . -type f -name '*.md' -print0 | while IFS= read -r -d '' src; do
-        rel="${src#./}"
-        dest="${VAULT}/工作日志/${rel}"
-        mkdir -p "$(dirname "${dest}")"
-        cp -f "${src}" "${dest}"
-    done
-)
-
-echo "[2/3] 规划类文档 → ${VAULT}/规划/"
-cp -f "${REPO_ROOT}/docs/demos.md"        "${VAULT}/规划/项目排期与Demo分工.md"
-cp -f "${REPO_ROOT}/docs/readiness.md"    "${VAULT}/规划/上机就绪清单.md"
-cp -f "${REPO_ROOT}/docs/GIT_WORKFLOW.md" "${VAULT}/规划/Git协作规范.md"
-cp -f "${REPO_ROOT}/docs/todos/lead.md"       "${VAULT}/规划/负责人待办.md"
-cp -f "${REPO_ROOT}/docs/first_power_on.md"  "${VAULT}/规划/首次上电与接线.md"
-cp -f "${REPO_ROOT}/docs/sdk_install.md"     "${VAULT}/规划/官方SDK安装.md"
-
-echo "[3/3] 生成索引 → ${VAULT}/00_索引.md"
-cat > "${VAULT}/00_索引.md" <<'EOF'
+emit_index() {
+    cat <<'IDXEOF'
 # omnihand-o10-bench 项目日志
 
 > 由仓库 `scripts/sync_obsidian.sh` 同步，以仓库为准。
@@ -93,6 +36,93 @@ cd ~/omnihand-o10-bench
 ./scripts/sync_obsidian.sh         # 重新同步
 python3 scripts/check_hardware.py  # 上机只读自检
 ```
-EOF
+IDXEOF
+}
 
+# 要同步的 (源, 目标相对路径) 列表
+collect_pairs() {
+    ( cd "${REPO_ROOT}/docs/worklogs"; find . -type f -name '*.md' -print0 |
+      while IFS= read -r -d '' f; do printf '%s\t%s\n' "${REPO_ROOT}/docs/worklogs/${f#./}" "工作日志/${f#./}"; done )
+    printf '%s\t%s\n' "${REPO_ROOT}/docs/demos.md"        "规划/项目排期与Demo分工.md"
+    printf '%s\t%s\n' "${REPO_ROOT}/docs/readiness.md"    "规划/上机就绪清单.md"
+    printf '%s\t%s\n' "${REPO_ROOT}/docs/GIT_WORKFLOW.md" "规划/Git协作规范.md"
+    printf '%s\t%s\n' "${REPO_ROOT}/docs/todos/lead.md"   "规划/负责人待办.md"
+    printf '%s\t%s\n' "${REPO_ROOT}/docs/first_power_on.md" "规划/首次上电与接线.md"
+    printf '%s\t%s\n' "${REPO_ROOT}/docs/sdk_install.md"  "规划/官方SDK安装.md"
+}
+
+if [ -d "${VAULT}" ]; then
+    mkdir -p "${VAULT}/工作日志" "${VAULT}/规划"
+    echo "[1/3] 工作日志 → ${VAULT}/工作日志/"
+    collect_pairs | while IFS=$'\t' read -r src dst; do
+        mkdir -p "$(dirname "${VAULT}/${dst}")"
+        cp -f "${src}" "${VAULT}/${dst}" || echo "  ❌ ${dst}" >&2
+    done
+    echo "[2/3] 规划类文档 → ${VAULT}/规划/"
+    echo "[3/3] 生成索引 → ${VAULT}/00_索引.md"
+    emit_index > "${VAULT}/00_索引.md"
+    echo "✅ 同步完成：$(date '+%Y-%m-%d %H:%M:%S')"
+    exit 0
+fi
+
+# ---- Windows 兜底（/mnt/h 挂载不可用）----
+if [[ ! "${VAULT}" =~ ^/mnt/([a-zA-Z])/(.*)$ ]] || [ ! -x "${PS}" ]; then
+    echo "❌ 目标不存在且无法走 Windows 兜底：${VAULT}" >&2
+    exit 1
+fi
+DRIVE="${BASH_REMATCH[1]^}"
+SUBPATH="${BASH_REMATCH[2]}"
+WIN="${DRIVE}:\\${SUBPATH//\//\\}"
+echo "⚠️ ${VAULT} 挂载不可用 → 改用 Windows 写入：${WIN}"
+
+copy_win_once() {
+    local src="$1" dst="$2" out
+    out="$("${PS}" -NoProfile -Command "
+        [Console]::OutputEncoding=[Text.Encoding]::UTF8
+        \$d='${WIN}\\${dst//\//\\}'
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent \$d) | Out-Null
+        Copy-Item -LiteralPath '$(wslpath -w "${src}")' -Destination \$d -Force -ErrorAction Stop
+        if (Test-Path -LiteralPath \$d) { 'OK' } else { 'FAIL' }
+    " 2>&1 < /dev/null)"
+    [[ "${out}" == *OK* ]]
+}
+
+FAILED=0
+copy_win_retry() {
+    local src="$1" dst="$2" i
+    for i in 1 2 3; do
+        if copy_win_once "${src}" "${dst}"; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+
+sync_group() {
+    local prefix="$1" src dst
+    while IFS=$'\t' read -r src dst; do
+        [[ "${dst}" == "${prefix}"* ]] || continue
+        if copy_win_retry "${src}" "${dst}"; then
+            echo "  ✅ ${dst}"
+        else
+            echo "  ❌ ${dst}" >&2
+            FAILED=$((FAILED + 1))
+        fi
+    done < <(collect_pairs)
+}
+
+echo "[1/3] 工作日志 → ${WIN}\\工作日志\\"
+sync_group "工作日志/"
+echo "[2/3] 规划类文档 → ${WIN}\\规划\\"
+sync_group "规划/"
+
+echo "[3/3] 生成索引"
+IDX_TMP="$(mktemp -t obsidx.XXXXXX.md)"
+emit_index > "${IDX_TMP}"
+if copy_win_retry "${IDX_TMP}" "00_索引.md"; then echo "  ✅ 00_索引.md"; else echo "  ❌ 00_索引.md" >&2; FAILED=$((FAILED + 1)); fi
+rm -f "${IDX_TMP}"
+
+if [ "${FAILED}" -gt 0 ]; then
+    echo "⚠️ 完成，但有 ${FAILED} 个文件失败（再跑一次通常能过）：$(date '+%F %T')" >&2
+    exit 3
+fi
 echo "✅ 同步完成：$(date '+%Y-%m-%d %H:%M:%S')"

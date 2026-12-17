@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 真机一键冒烟：默认只读（不改姿势），加 --move 才做一次低速张开。
+# 插好真机后可直接跑：缺 can0 时会自动 usbipd attach + 加载驱动 + 配置 1M/5M FD。
 # 用法：
 #   ./scripts/smoke_real.sh            # 只读自检
 #   ./scripts/smoke_real.sh --move     # 只读 + 张开一次（speed_scale 0.5）
@@ -20,9 +21,23 @@ fi
 
 fail=0
 
-echo "=== 1. 接口检查 ==="
-if ! ip link show can0 >/dev/null 2>&1; then
-    echo "❌ 没有 can0：先 usbipd attach + ./scripts/bringup_can.sh"
+echo "=== 1. 接口检查（缺 can0 时自动拉起） ==="
+can_ready() {
+    ip link show can0 >/dev/null 2>&1 || return 1
+    ip -details link show can0 2>/dev/null | grep -q "state UP" || return 1
+    ip -details link show can0 2>/dev/null | grep -qE "fd on|<FD>" || return 1
+    return 0
+}
+if ! can_ready; then
+    echo "→ can0 未就绪，自动执行 bringup：usbipd attach → 加载驱动 → 1M/5M FD"
+    if ! "${REPO}/scripts/bringup_can.sh"; then
+        echo "❌ 自动拉起 can0 失败（详见上方提示）"
+        echo "   手动兜底：usbipd attach 后运行 ./scripts/bringup_can.sh"
+        exit 1
+    fi
+fi
+if ! can_ready; then
+    echo "❌ can0 仍未就绪"
     exit 1
 fi
 ip -details link show can0 | grep -E "state|bitrate|fd" | head -5

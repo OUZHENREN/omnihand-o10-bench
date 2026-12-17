@@ -40,35 +40,39 @@ EOF
 udevadm control --reload-rules >/dev/null 2>&1 || true
 echo "   ✅ /etc/udev/rules.d/99-omnihand.rules"
 
-echo "[4/4] 可选：开机自动把 can0 配成 1M/5M"
-if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
-    cat > /usr/local/sbin/omnihand-can-up.sh <<'EOF'
+echo "[4/4] 安装 CAN 免密配置 helper（之后 bringup/smoke 拉起 CAN 不再要 sudo）"
+cat > /usr/local/sbin/omnihand-can-up.sh <<'EOF'
 #!/usr/bin/env bash
-for _ in $(seq 1 30); do [ -e /sys/class/net/can0 ] && break; sleep 1; done
-[ -e /sys/class/net/can0 ] || exit 1
-/sbin/ip link set can0 down 2>/dev/null || true
-/sbin/ip link set can0 type can bitrate 1000000 dbitrate 5000000 sample-point 0.8 dsample-point 0.75 fd on
-/sbin/ip link set can0 up
-EOF
-    chmod +x /usr/local/sbin/omnihand-can-up.sh
-    cat > /etc/systemd/system/omnihand-can.service <<'EOF'
-[Unit]
-Description=OmniHand CAN-FD interface (1M/5M)
-After=network.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/local/sbin/omnihand-can-up.sh
-Restart=on-failure
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-EOF
-    systemctl daemon-reload
-    systemctl enable --now omnihand-can.service && echo "   ✅ systemd 已启用（插上适配器自动配好 can0）"
-else
-    echo "   ⚠️ systemd 不可用：每次开机跑一次 sudo ./scripts/bringup_can.sh"
+# 由 omnihand-o10-bench/scripts/setup_permissions.sh 安装：把第一块 can 接口配成 1M/5M FD。
+# 参数固定（安全兜底）；需要自定义波特率请直接跑 scripts/bringup_can.sh。
+set -euo pipefail
+IFACE="can0"
+if ! ip link show "${IFACE}" >/dev/null 2>&1; then
+    for f in /sys/class/net/can*; do
+        [ -e "${f}" ] && { IFACE="$(basename "${f}")"; break; }
+    done
 fi
-echo "全部完成。之后 python/check_hardware/candump 都不再需要 sudo。"
+if ! ip link show "${IFACE}" >/dev/null 2>&1; then
+    echo "[omnihand-can-up] 没有 can 接口（先 usbipd attach）" >&2
+    exit 1
+fi
+ip link set "${IFACE}" down 2>/dev/null || true
+ip link set "${IFACE}" up type can bitrate 1000000 dbitrate 5000000 \
+    sample-point 0.8 dsample-point 0.75 fd on
+ip -details link show "${IFACE}"
+EOF
+chmod 0755 /usr/local/sbin/omnihand-can-up.sh
+echo "   ✅ /usr/local/sbin/omnihand-can-up.sh"
+
+cat > /etc/sudoers.d/omnihand-can <<'EOF'
+# 由 omnihand-o10-bench/scripts/setup_permissions.sh 安装：允许 sudo 组免密拉起 CAN。
+%sudo ALL=(root) NOPASSWD: /usr/local/sbin/omnihand-can-up.sh
+EOF
+chmod 0440 /etc/sudoers.d/omnihand-can
+if visudo -cf /etc/sudoers.d/omnihand-can >/dev/null 2>&1; then
+    echo "   ✅ /etc/sudoers.d/omnihand-can（免密）"
+else
+    echo "   ❌ sudoers 校验失败，已回滚"
+    rm -f /etc/sudoers.d/omnihand-can
+fi
+echo "全部完成。之后 python/check_hardware/candump 以及 CAN 拉起都不再需要 sudo。"

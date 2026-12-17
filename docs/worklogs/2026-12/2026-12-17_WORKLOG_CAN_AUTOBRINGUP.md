@@ -1,0 +1,77 @@
+# 2026-12-17 CAN 一键拉起（usbipd 自动 attach + 驱动 + 配置）
+
+## 一、结论
+
+1. **问题定位**：插好真机后 `smoke_real.sh` 仍报"没有 can0"直接退出——脚本只检查不拉起，且 `usbipd` 里适配器处于 `Shared`（绑定过、本次未 attach）。
+2. **根因**：一键任务缺"自动 attach + 加载驱动"这两步；手动要依次 `usbipd attach` → `modprobe` → `bringup_can.sh`。
+3. **`bringup_can.sh` 改为全自动**：缺接口时先 `usbipd attach`（用户身份），再 `modprobe peak_usb/gs_usb`，等接口后配置 1M/5M FD；新增 `--attach-only` 供自检。
+4. **一键脚本接入**：`smoke_real.sh`、`pre_demo_check.sh` 在 `can0` 未就绪时自动调用 bringup，不再直接失败。
+5. **免密落地**：`setup_permissions.sh` 安装 `/usr/local/sbin/omnihand-can-up.sh` + `/etc/sudoers.d/omnihand-can`（NOPASSWD），跑过一次后一键任务不弹密码。
+6. **实测**：WSL 内可直接调 `usbipd.exe attach --busid 1-4`（无需管理员）令 `can0` 出现；拔线→消失→直接跑 `smoke_real.sh`，自动 attach + 免密配置后 `can0` 为 `UP / <FD> / 1M-5M / ERROR-ACTIVE`，冒烟通过。
+7. **校验**：新增脚本冒烟测试；ruff / pytest / 文档链接 / 台账 / 工作日志结构全部通过。
+8. **VS Code 一键任务**：`.vscode/tasks.json` 新增「🚀 真机一键上机」（并设为 `Ctrl+Shift+B` 默认）与「🔧 一次性免密初始化」，CAN 相关任务说明同步改为自动 attach + 驱动。
+
+## 二、时间线
+
+| 时间 | 事件 | 结果 |
+| :--- | :--- | :--- |
+| 11:45 | 复现：smoke 无 can0 直接退出；`usbipd list` 显示 1-4 `XCAN-USB FD` 为 `Shared` | 定位为"未 attach + 未加载" |
+| 11:50 | WSL 内调 `usbipd.exe attach --busid 1-4` | `can0` 随即出现（DOWN） |
+| 11:55 | 重写 `bringup_can.sh`（自动 attach / modprobe / 接口探测 / 配置 + `--attach-only`） | 语法 + attach 分支实测通过 |
+| 12:00 | `smoke_real.sh`、`pre_demo_check.sh` 接入自动 bringup；`self_check.sh` 提示更新 | 代码通过 |
+| 12:03 | `setup_permissions.sh` 改为免密 helper（helper + sudoers，去掉旧 systemd 开机服务） | 语法通过；helper 分支用假 sudo 验证 |
+| 12:06 | 新增 `tests/test_scripts.py`；跑 ruff / pytest / 文档 / 台账检查 | 全绿 |
+| 12:16 | 用户输入密码安装免密 helper；拔适配器再跑 `smoke_real.sh` | 自动恢复：`can0` UP/1M-5M/FD，冒烟通过 |
+| 12:31 | 更新 `.vscode/tasks.json`（新增 🚀 一键上机 / 🔧 免密初始化）；用 `/bin/bash -c './scripts/smoke_real.sh'` 复现任务 | detach→自动恢复→冒烟退出 0 |
+
+## 三、分节详情
+
+### 3.1 问题复现（11:45–11:50）
+
+| 现象 | 根因 |
+| :--- | :--- |
+| `smoke_real.sh` 报"没有 can0"并退出 1 | 脚本只 `ip link show can0` 检查，未 attach / 加载 / 配置 |
+| `usbipd list` 中 1-4 为 `Shared` | 绑定过一次，但本次未 `attach`，WSL 内没有 `can0` |
+
+- `usbipd bind` 只在 Windows 管理员终端做一次；每次插拔/重启 WSL 都必须再 `attach`，这正是"每次连好真机都挂不上"的来源。
+
+### 3.2 自动拉起实现（11:50–12:03）
+
+| 文件 | 改动 |
+| :--- | :--- |
+| `scripts/bringup_can.sh` | 自动 `usbipd attach`（调用者身份）→ `modprobe peak_usb/gs_usb` → 等接口 → 配置 1M/5M FD；`--attach-only` 只做 attach / 等接口 |
+| `scripts/smoke_real.sh` | `can0` 未就绪先自动 bringup 再继续；`can_ready` 校验 `state UP` + `<FD>` |
+| `scripts/pre_demo_check.sh` | 同样在缺接口时自动 bringup |
+| `scripts/self_check.sh` | 提示改为"会自动 usbipd attach" |
+| `scripts/setup_permissions.sh` | 安装免密 helper + `/etc/sudoers.d/omnihand-can` |
+| `.vscode/tasks.json` | 新增「🚀 真机一键上机」（默认构建）与「🔧 一次性免密初始化」；CAN 任务说明改为全自动 |
+
+- attach 关键点：`usbipd.exe` 始终以 `SUDO_USER`（Windows 用户）身份执行，避免 root 下 WSL interop 问题。
+
+### 3.3 测试与检查（12:06）
+
+| 检查 | 结果 |
+| :--- | :--- |
+| `bash -n` 全部脚本 | 通过 |
+| `tests/test_scripts.py`（语法 + `--help` + 非法参数） | 通过 |
+| `ruff check .` / `pytest` | 全绿 |
+| `check_md_links.py` / `doc_index.py --check` / `worklog_check.py` | 通过 |
+
+## 验证
+
+- **真实 attach 分支**：`usbipd detach --busid 1-4` 后 `can0` 消失，跑 `./scripts/bringup_can.sh --attach-only` 输出"自动 attach 到 WSL → can 接口已就绪：can0"，退出 0。
+- **免密 + 一键**：装好 helper 后，`usbipd detach` 使 `can0` 消失，直接跑 `./scripts/smoke_real.sh`：自动 attach → 免密 helper 配置 → `can0` 为 `state UP`、`<FD>`、`bitrate 1000000`、`dbitrate 5000000`、`ERROR-ACTIVE`；只读自检读回 10 关节，冒烟退出 0。
+- **竞态修复**：attach 后 `can0` 注册有几百毫秒延迟，已加"等接口"逻辑，避免 helper 抢跑；修复前该场景会失败。
+- **VS Code 任务复现**：先 `usbipd detach` 使 `can0` 消失，再用 `/bin/bash -c './scripts/smoke_real.sh'`（与 VS Code 任务执行方式一致）跑：自动 attach → 免密配置 → 冒烟通过，退出 0。
+
+## 限制与风险
+
+- `peak_usb`（PCAN 模式）不支持 loopback，无法空跑自环；真正收发要上电且接对端。
+- 自动 attach 依赖 Windows 侧 usbipd 服务与一次性 `usbipd bind`（管理员）；未 bind 时脚本只给提示、无法代办。
+- 免密 helper 需一次性 `sudo ./scripts/setup_permissions.sh`；不装也能用，只是会提示输一次 sudo 密码。
+- 若接口名不是 `can0`（如 `can1`），脚本会自动改用并提醒同步 `config/o10_config.yaml` 的 `can_interface`。
+
+## 下一步
+
+- 本次已装好免密 helper；以后插拔/重启 WSL 直接 `./scripts/smoke_real.sh` 即可（全自动、免密）。
+- 上电后跑 `./scripts/smoke_real.sh --move` 复核一次张开动作。

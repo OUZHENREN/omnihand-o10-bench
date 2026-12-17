@@ -23,6 +23,7 @@
 | 12:06 | 新增 `tests/test_scripts.py`；跑 ruff / pytest / 文档 / 台账检查 | 全绿 |
 | 12:16 | 用户输入密码安装免密 helper；拔适配器再跑 `smoke_real.sh` | 自动恢复：`can0` UP/1M-5M/FD，冒烟通过 |
 | 12:31 | 更新 `.vscode/tasks.json`（新增 🚀 一键上机 / 🔧 免密初始化）；用 `/bin/bash -c './scripts/smoke_real.sh'` 复现任务 | detach→自动恢复→冒烟退出 0 |
+| 12:50 | PR #10 合并后 CI 红：`Script exec bits` 失败（两个 `.py` 无执行位）；修 mode → PR #11 合并 | `main` CI 全绿（3.10/3.12 均 success） |
 
 ## 三、分节详情
 
@@ -56,6 +57,16 @@
 | `tests/test_scripts.py`（语法 + `--help` + 非法参数） | 通过 |
 | `ruff check .` / `pytest` | 全绿 |
 | `check_md_links.py` / `doc_index.py --check` / `worklog_check.py` | 通过 |
+
+### 3.4 CI 失败与修复（12:41–12:50）
+
+| 现象 | 根因 | 解决 |
+| :--- | :--- | :--- |
+| PR #10 合并后 CI 红叉，卡在 "Script exec bits" | `scripts/export_hand_stl.py`、`scripts/worklog_check.py` 带 shebang 但 git 记录为 `100644`（`core.fileMode=false`，本地 chmod 不入库） | `git update-index --chmod=+x` 改为 `100755` |
+| 以为"合并失败" | 其实合并成功（`origin/main=780098e` Merge PR #10），只是 CI 红 | 补执行位后 PR #11 合并 |
+
+- PR #11：`dev/lead → main`；合并提交 `3ff82e4`，`main` CI（Python 3.10 / 3.12）全绿。
+- 顺带在 AGENTS §4 记录：负责人授权 AI 助手代为创建 PR 并合并 `main`（仍走 PR，不直推）。
 
 ## 验证
 

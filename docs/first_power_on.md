@@ -365,6 +365,10 @@ dmesg | tail -20                 # 期望看到 peak_usb/gs_usb 绑定 + can0 �
 ./scripts/can_diag.sh            # 驱动/接口/参数 + 抓 2 秒总线
 ```
 
+> **省事做法**：`usbipd bind` 只需在 Windows 管理员终端做一次；之后每次插拔/重启 WSL，
+> 直接跑 `./scripts/bringup_can.sh` 或 `./scripts/smoke_real.sh` 即可——它会自动 `usbipd attach`
+> \+ `modprobe` + 配置 `can0`，无需再手动敲上面三段。
+
 `can_diag.sh` 第 5 步若**抓不到任何帧**，按顺序查：
 1. 手是否上电（24 V、≈0.20 A）；
 2. H/L 是否接反 → 交换两根再抓；

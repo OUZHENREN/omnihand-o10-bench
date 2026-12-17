@@ -2,15 +2,28 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "🚀 真机一键上机（自动挂驱动 + 只读冒烟）",
+      "detail": "插好真机后点这一个即可：自动 usbipd attach → modprobe peak_usb/gs_usb → 配置 can0（1M/5M、FD）→ 只读自检（10 关节/电压/触觉）。免密需先跑过一次「🔧 一次性免密初始化」；没跑也能用，只是会提示输一次 sudo 密码。",
+      "type": "shell",
+      "command": "./scripts/smoke_real.sh",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "🔧 一次性免密初始化（只跑一次）",
+      "detail": "安装 CAN 免密 helper + sudoers，并给 python/can-utils 加 CAP_NET_RAW、配 udev。以后一键任务不再弹 sudo 密码。需要输入一次 sudo 密码。",
+      "type": "shell",
+      "command": "sudo ./scripts/setup_permissions.sh",
+      "problemMatcher": []
+    },
+    {
       "label": "① 环境体检",
       "detail": "检查 WSL、.venv、依赖、官方资产、SDK、can0、pytest、URDF 限位、Git 状态。新人第一天或换机器先跑这个。",
       "type": "shell",
       "command": "./scripts/self_check.sh",
       "problemMatcher": [],
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      }
+      "group": "build"
     },
     {
       "label": "② 只读自检 · USB 直连",
@@ -21,7 +34,7 @@
     },
     {
       "label": "③ 只读自检 · CAN-FD",
-      "detail": "官方式 SocketCAN 链路：拉起 can0（1M/5M，采样点 80%/75%）后做只读自检。接口配置需要 root：跑一次 sudo ./scripts/bringup_can.sh（或让 setup_permissions.sh 装好 systemd 服务）。",
+      "detail": "官方式 SocketCAN 链路：bringup_can.sh 现在会全自动 usbipd attach + 加载 peak_usb/gs_usb + 配置 can0（1M/5M、采样点 80%/75%），随后做只读自检。免密需先跑过「🔧 一次性免密初始化」。",
       "type": "shell",
       "command": "source .venv/bin/activate && ./scripts/bringup_can.sh && python3 scripts/check_hardware.py",
       "problemMatcher": []
@@ -34,8 +47,8 @@
       "problemMatcher": []
     },
     {
-      "label": "⑤ 拉起 CAN（仅接口）",
-      "detail": "只配置 can0：bitrate 1M / dbitrate 5M / 采样点 0.8+0.75 / fd on。CAN 模块到货后先跑这个。",
+      "label": "⑤ 挂载并拉起 CAN（自动 attach + 驱动）",
+      "detail": "自动 usbipd attach 适配器 → 加载 peak_usb/gs_usb → 配置 can0：bitrate 1M / dbitrate 5M / 采样点 0.8+0.75 / fd on。插好真机后先跑这个，或直接跑 🚀 一键上机。",
       "type": "shell",
       "command": "./scripts/bringup_can.sh",
       "problemMatcher": []
@@ -149,14 +162,14 @@
     },
     {
       "label": "㉑ 真机冒烟（只读）",
-      "detail": "运行 check_hardware + 接口/驱动检查，不动手。",
+      "detail": "运行 check_hardware + 接口/驱动检查，不动手。can0 未就绪时会自动 usbipd attach + 加载驱动 + 配置（与 🚀 一键上机等效）。",
       "type": "shell",
       "command": "./scripts/smoke_real.sh",
       "problemMatcher": []
     },
     {
       "label": "㉒ 真机冒烟（低速张开）",
-      "detail": "只读检查 + 张开一次（speed_scale 0.5）。确认手部无人再用。",
+      "detail": "只读检查 + 张开一次（speed_scale 0.5）。确认手部无人再用。can0 未就绪会自动补齐。",
       "type": "shell",
       "command": "./scripts/smoke_real.sh --move",
       "problemMatcher": []

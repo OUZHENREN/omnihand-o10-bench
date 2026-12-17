@@ -25,6 +25,11 @@ echo "      → 手底座固定、周围 30 cm 无人？"
 echo "      （本脚本无法检测这两项，请自行确认）"
 
 echo "[2] CAN 接口"
+if ! ip link show can0 >/dev/null 2>&1 \
+    || ! ip -details link show can0 2>/dev/null | grep -q "state UP"; then
+    echo "     → can0 未就绪，自动执行 bringup（usbipd attach + 驱动 + 1M/5M FD）..."
+    "${REPO}/scripts/bringup_can.sh" || echo "     （自动 bringup 失败，见上方提示）"
+fi
 if ip link show can0 >/dev/null 2>&1; then ok "can0 存在"; else bad "can0 不存在（usbipd attach + bringup_can.sh）"; fi
 if ip -details link show can0 2>/dev/null | grep -q "state UP"; then ok "can0 已 UP"; else bad "can0 未 UP"; fi
 if ip -details link show can0 2>/dev/null | grep -q "fd on\|<FD>"; then ok "CAN-FD 已启用"; else warn "未见 FD 标记"; fi

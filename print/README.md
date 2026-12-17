@@ -35,6 +35,13 @@ python3 demos/demo2_vision_grasp/calibrate_camera.py --cols 15 --rows 10 --squar
 python3 demos/demo2_vision_grasp/calibrate_camera.py --cols 15 --rows 10 --square 0.015
 ```
 
+## 整手合并 STL（CAD 参考用）
+
+- `omnihand_right_assembled.stl` / `omnihand_left_assembled.stl` —— 按 MuJoCo 零位位姿把 21 个零件拼成**单个 STL**，单位 mm
+- 生成：`python3 scripts/export_hand_stl.py --side right`（或 `left`）
+- 用途：底座 CAD 避让、干涉检查；**不是**打印件（打印请用 `cad/`）
+- 注意：官方 `omnihand_right.xml` 的 `<include>` 被注释了，脚本会自动补齐，不用手改 `assets/`
+
 ## 上机安全清单（每场演示前）
 
 - `safety_checklist_A4.pdf` —— **A4 一页**，22 项勾选 + 签字栏，直接打印贴在工位

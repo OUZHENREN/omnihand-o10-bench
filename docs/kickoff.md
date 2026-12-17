@@ -71,7 +71,7 @@ python3 sim/train_smoke.py       # 打印 PPO ... 训练完成
 | 上机前 | `./scripts/pre_demo_check.sh` 通过才动手 |
 | 干活 | 只在自己的 `dev/<名字>` 分支上改；改完 `ruff check . && pytest` |
 | 收工前 | `python3 scripts/open_pose.py --yes` → 断电 → 本地 `git commit` 存档（完成一块功能再 `git push origin dev/<名字>`）→ 群里打卡 |
-| 收工后 | 在 `docs/worklogs/YYYY-MM/` 下更新当日日志（一天一篇） |
+| 收工后 | **有进展就记**：当天 `docs/worklogs/` 追加一节，然后立刻 `./scripts/sync_obsidian.sh` 同步 Obsidian（不用定时任务） |
 
 ---
 

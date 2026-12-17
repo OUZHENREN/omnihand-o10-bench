@@ -20,3 +20,4 @@
 > 都会自动补上 `usbipd attach` → 加载驱动 → 配置 1M/5M FD。要做到**不弹密码**，先做一次性：
 > `sudo ./scripts/setup_permissions.sh`（装 CAN 免密 helper）。仍失败时看它打印的提示（多半是首次需
 > 在 Windows 管理员终端 `usbipd bind --busid <BUSID>`，或适配器被串口助手占用）。
+| 14 | 重建 venv 后 CAN 又要 sudo / `Permission denied` on bind | setcap 加在旧解释器上，venv 重建后失效 | `./scripts/fix_can_capability.sh`（复制系统解释器为 `python3-cap` 加能力，系统 python 不加 cap 以免破坏 ROS rclpy） |

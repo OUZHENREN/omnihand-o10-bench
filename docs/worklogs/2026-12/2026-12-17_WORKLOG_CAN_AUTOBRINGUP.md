@@ -9,7 +9,8 @@
 5. **免密落地**：`setup_permissions.sh` 安装 `/usr/local/sbin/omnihand-can-up.sh` + `/etc/sudoers.d/omnihand-can`（NOPASSWD），跑过一次后一键任务不弹密码。
 6. **实测**：WSL 内可直接调 `usbipd.exe attach --busid 1-4`（无需管理员）令 `can0` 出现；拔线→消失→直接跑 `smoke_real.sh`，自动 attach + 免密配置后 `can0` 为 `UP / <FD> / 1M-5M / ERROR-ACTIVE`，冒烟通过。
 7. **校验**：新增脚本冒烟测试；ruff / pytest / 文档链接 / 台账 / 工作日志结构全部通过。
-8. **VS Code 一键任务**：`.vscode/tasks.json` 新增「🚀 真机一键上机」（并设为 `Ctrl+Shift+B` 默认）与「🔧 一次性免密初始化」，CAN 相关任务说明同步改为自动 attach + 驱动。
+8. **venv 重建后免密失效**：setcap 绑定的是旧解释器，重建 venv 即丢；且系统 `python3.12` 不能直接加 cap（会让 ROS `rclpy` 失效）。改为复制解释器 `.venv/bin/python3-cap` 单独加能力，venv `python3` 软链过去；新增 `scripts/fix_can_capability.sh`（幂等修复）与 `scripts/canpy.sh`（显式入口）。
+9. **VS Code 一键任务**：`.vscode/tasks.json` 新增「🚀 真机一键上机」（并设为 `Ctrl+Shift+B` 默认）与「🔧 一次性免密初始化」，CAN 相关任务说明同步改为自动 attach + 驱动。
 
 ## 二、时间线
 
@@ -24,6 +25,10 @@
 | 12:16 | 用户输入密码安装免密 helper；拔适配器再跑 `smoke_real.sh` | 自动恢复：`can0` UP/1M-5M/FD，冒烟通过 |
 | 12:31 | 更新 `.vscode/tasks.json`（新增 🚀 一键上机 / 🔧 免密初始化）；用 `/bin/bash -c './scripts/smoke_real.sh'` 复现任务 | detach→自动恢复→冒烟退出 0 |
 | 12:50 | PR #10 合并后 CI 红：`Script exec bits` 失败（两个 `.py` 无执行位）；修 mode → PR #11 合并 | `main` CI 全绿（3.10/3.12 均 success） |
+| 15:30 | 重建 venv 后 CAN 又报 `Permission denied` | 定位：setcap 加在旧解释器上，venv 重建即失效 |
+| 15:40 | 方案确定：系统 python 不加 cap（会破坏 ROS `rclpy`）→ 复制为 `.venv/bin/python3-cap` 单独加能力 | venv `python3` 指向该副本 |
+| 15:45 | 新增 `scripts/fix_can_capability.sh`（幂等恢复）与 `scripts/canpy.sh`（显式入口） | 免密创建 CAN raw socket 成功 |
+| 20:50 | 清理根目录误留的 `py-cap`；补登记台账 / FAQ；补写本节日志 | 台账一致、链接通过 |
 
 ## 三、分节详情
 
@@ -68,11 +73,39 @@
 - PR #11：`dev/lead → main`；合并提交 `3ff82e4`，`main` CI（Python 3.10 / 3.12）全绿。
 - 顺带在 AGENTS §4 记录：负责人授权 AI 助手代为创建 PR 并合并 `main`（仍走 PR，不直推）。
 
+### 3.5 venv 重建后的 CAN 能力恢复（15:30–16:00）
+
+**现象**：重建 `.venv` 后，`check_hardware.py` 又报 `Permission denied`（bind CAN 接口），明明之前已经免密。
+
+**根因**：`setcap cap_net_raw` 是绑在**具体文件**上的；venv 重建后 `python3` 是新文件，能力丢了。
+而直接把能力加到系统 `/usr/bin/python3.12` 会破坏 ROS 的 `rclpy`（之前踩过，见 CS625 手册），所以不能走这条路。
+
+**做法**（幂等，可反复执行）：
+
+```text
+1) 复制 /usr/bin/python3.12 → .venv/bin/python3-cap
+2) 只给这份副本加 cap_net_raw：sudo setcap cap_net_raw+ep .venv/bin/python3-cap
+3) venv 内 python3 / python3.12 / python 全部软链到 python3-cap
+4) 脚本 scripts/fix_can_capability.sh 完成以上三步并自检 omnihand 可导入
+5) scripts/canpy.sh 作为显式入口：等价于激活 venv 后跑 python
+```
+
+**验证**：不激活 venv、不要 sudo，直接
+
+```python
+socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)   # ✅ 创建成功
+```
+
+当前 `can0` 不存在是适配器未 attach（`bringup_can.sh` 会自动挂载），与能力无关。
+
+**清理**：根目录误留的实验文件 `py-cap`（8 MB 副本）与最初的 `canpy` 已整理——后者移到 `scripts/canpy.sh` 并登记台账。
+
 ## 验证
 
 - **真实 attach 分支**：`usbipd detach --busid 1-4` 后 `can0` 消失，跑 `./scripts/bringup_can.sh --attach-only` 输出"自动 attach 到 WSL → can 接口已就绪：can0"，退出 0。
 - **免密 + 一键**：装好 helper 后，`usbipd detach` 使 `can0` 消失，直接跑 `./scripts/smoke_real.sh`：自动 attach → 免密 helper 配置 → `can0` 为 `state UP`、`<FD>`、`bitrate 1000000`、`dbitrate 5000000`、`ERROR-ACTIVE`；只读自检读回 10 关节，冒烟退出 0。
 - **竞态修复**：attach 后 `can0` 注册有几百毫秒延迟，已加"等接口"逻辑，避免 helper 抢跑；修复前该场景会失败。
+- **免密能力**：venv 重建后用 `scripts/fix_can_capability.sh` 恢复；不加 sudo 直接 `socket(AF_CAN, SOCK_RAW)` 创建成功（`getcap .venv/bin/python3-cap` = `cap_net_raw=ep`）。
 - **VS Code 任务复现**：先 `usbipd detach` 使 `can0` 消失，再用 `/bin/bash -c './scripts/smoke_real.sh'`（与 VS Code 任务执行方式一致）跑：自动 attach → 免密配置 → 冒烟通过，退出 0。
 
 ## 限制与风险
@@ -86,3 +119,4 @@
 
 - 本次已装好免密 helper；以后插拔/重启 WSL 直接 `./scripts/smoke_real.sh` 即可（全自动、免密）。
 - 上电后跑 `./scripts/smoke_real.sh --move` 复核一次张开动作。
+- 以后凡是重建 venv（`bootstrap.sh` / `setup_env.sh`），顺手跑一次 `./scripts/fix_can_capability.sh`。

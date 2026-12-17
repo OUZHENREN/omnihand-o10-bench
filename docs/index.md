@@ -57,6 +57,8 @@
 | :--- | :--- | :--- |
 | `scripts/bootstrap.sh` | 新机器一条命令装齐 | 负责人 |
 | `scripts/setup_workstation.sh` | 按角色装依赖 | 负责人 |
+| `scripts/fix_can_capability.sh` | 重建 venv 后恢复 CAN 免密能力 | 负责人 |
+| `scripts/canpy.sh` | 用带 CAP_NET_RAW 的 venv 解释器跑脚本 | 负责人 |
 | `scripts/setup_permissions.sh` | 一次性免密（setcap/udev） | 负责人 |
 | `scripts/fetch_sdk.sh` | 下载安装官方 SDK | 负责人 |
 | `scripts/setup_env.sh` | 旧版一键环境（兼容保留） | 负责人 |

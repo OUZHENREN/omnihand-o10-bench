@@ -44,6 +44,8 @@ docs:
 scripts:
   - { path: scripts/bootstrap.sh,            group: 环境, title: 新机器一条命令装齐,       owner: lead }
   - { path: scripts/setup_workstation.sh,    group: 环境, title: 按角色装依赖,             owner: lead }
+  - { path: scripts/fix_can_capability.sh,     group: 环境, title: 重建 venv 后恢复 CAN 免密能力, owner: lead }
+  - { path: scripts/canpy.sh,                  group: 环境, title: 用带 CAP_NET_RAW 的 venv 解释器跑脚本, owner: lead }
   - { path: scripts/setup_permissions.sh,    group: 环境, title: 一次性免密（setcap/udev）, owner: lead }
   - { path: scripts/fetch_sdk.sh,            group: 环境, title: 下载安装官方 SDK,         owner: lead }
   - { path: scripts/setup_env.sh,            group: 环境, title: 旧版一键环境（兼容保留）, owner: lead }

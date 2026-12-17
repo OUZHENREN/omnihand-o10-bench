@@ -235,6 +235,31 @@
         "group": "dsh-web"
       },
       "problemMatcher": []
+    },
+    {
+      "label": "MuJoCo: 启动查看器",
+      "detail": "用 .venv 里的 Python 运行 sim/load_model.py --viewer，打开 MuJoCo 窗口。",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": [
+        "sim/load_model.py",
+        "--viewer"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "GALLIUM_DRIVER": "d3d12",
+          "MESA_D3D12_DEFAULT_ADAPTER_NAME": "NVIDIA"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "focus": false,
+        "panel": "dedicated",
+        "clear": true,
+        "group": "mujoco"
+      },
+      "problemMatcher": []
     }
   ]
 }

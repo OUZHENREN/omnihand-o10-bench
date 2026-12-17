@@ -8,7 +8,7 @@
 - [ ] `sudo ./scripts/setup_permissions.sh`（一次），之后确认 `pre_demo_check.sh` 与 `check_hardware.py` 不再要密码
 - [ ] 复现基础动作：`check_hardware` / `open_pose` / `fixed_demos.py --demo quick|pinch`
 - [ ] 通读 `docs/faq.md` 的 13 个坑，确认能自己排查
-- [ ] 底座 CAD 出图 → PETG 打印第一版 → 桌夹固定
+- [ ] 底座 CAD 出图 → PETG 打印第一版 → 桌夹固定（12-17 已出立姿底座 v1：`cad/O10_Stand_Base.step`；待打印/试装）
 - [ ] 在 `dev/gaoyuan` 跑通一次本地 commit + `ruff check . && pytest` + `git push origin dev/gaoyuan`
 
 ## W2（12.22–12.28，参考节奏）：Demo 1 抓取与标定

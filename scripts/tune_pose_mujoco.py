@@ -48,7 +48,28 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--save", metavar="NAME", help="退出时把当前姿态存成这个名字（写 config/poses.yaml）")
     p.add_argument("--side", choices=["RIGHT", "LEFT"], default="RIGHT")
     p.add_argument("--model", default=str(SCENE), help="MJCF 路径（默认双手 scene.xml）")
+    p.add_argument("--no-measure", action="store_true", help="不打印拇指与收起手指的贴合距离")
     return p.parse_args()
+
+
+def _geoms_with(model, prefix: str) -> list[int]:
+    out = []
+    for g in range(model.ngeom):
+        body = model.body(model.geom_bodyid[g]).name or ""
+        if body.startswith(prefix):
+            out.append(g)
+    return out
+
+
+def _min_gap(model, data, geoms_a: list[int], geoms_b: list[int]) -> float:
+    """两组 geom 的最小表面距离（mm）。负值 = 穿模。"""
+    import mujoco
+
+    best = 1e9
+    for a in geoms_a:
+        for b in geoms_b:
+            best = min(best, mujoco.mj_geomDistance(model, data, a, b, 0.3, None))
+    return best * 1000.0
 
 
 def main() -> int:
@@ -88,6 +109,11 @@ def main() -> int:
 
     mujoco.mj_forward(model, data)
 
+    side_prefix = f"{side[0]}_"
+    g_thumb = _geoms_with(model, f"{side_prefix}thumb")
+    g_ring = _geoms_with(model, f"{side_prefix}ring")
+    g_pinky = _geoms_with(model, f"{side_prefix}pinky")
+
     print("=" * 66)
     print(f"MuJoCo 手调姿态：{side} 手，初始姿态 {args.init}")
     print("  右侧 Control 面板的 10 个滑块 = 10 个主动关节角（rad）")
@@ -104,7 +130,12 @@ def main() -> int:
             if now - last_print >= PRINT_EVERY_S:
                 last_print = now
                 vals = [data.qpos[model.jnt_qposadr[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, n)]] for n in names]
-                print(f"  {side}: [{', '.join(f'{v:+.3f}' for v in vals)}]")
+                line = f"  {side}: [{', '.join(f'{v:+.3f}' for v in vals)}]"
+                if not args.no_measure and g_thumb and g_ring and g_pinky:
+                    dr = _min_gap(model, data, g_thumb, g_ring)
+                    dp = _min_gap(model, data, g_thumb, g_pinky)
+                    line += f"  贴合: 拇指-无名指 {dr:5.1f}mm  拇指-小指 {dp:5.1f}mm"
+                print(line)
             viewer.sync()
 
     final = [float(data.qpos[model.jnt_qposadr[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, n)]]) for n in names]

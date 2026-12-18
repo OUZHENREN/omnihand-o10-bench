@@ -138,6 +138,9 @@ MuJoCo 试算（`拇指-小指` 表面间隙，0 附近=贴上；负=穿模）�
   `cad/O10_Stand_Print_Assembly.step`、预览 PNG；脚本 `cad/make_stand.py`、`cad/make_print_flange.py`。
 - 说明：底座 v2 仍保留 Φ32 沉台，官方原版法兰（带 Φ31.5 凸台）还能装；打印法兰是平面 ISO，
   只靠 4×M6 定位，因此 v2 的 Φ32 沉台在打印法兰下是空腔。
+- 补充（22:05–22:15）：补 `cad/O10_Stand_Base_v2_section.png` 中心剖面图（Φ27 孔 + 18 mm 全高槽）；
+  用 Trimesh 逐面复查两件：底座 >45° 朝下面仅 3.08 cm² 且全部落在 z<0.4 mm 贴床倒角，打印法兰 0 cm²；
+  两件均水密、单实体。
 
 ## 校验
 

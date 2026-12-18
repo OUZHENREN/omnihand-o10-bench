@@ -16,11 +16,13 @@
 - [O10_Stand_Base_v2.step](O10_Stand_Base_v2.step) / [.stl](O10_Stand_Base_v2.stl)：底座 v2（单实体，mm）
 - [O10_Flange_Print.step](O10_Flange_Print.step) / [.stl](O10_Flange_Print.stl)：可打印法兰（由官方法兰改出，见下）
 - [O10_Stand_Print_Assembly.step](O10_Stand_Print_Assembly.step)：底座 v2 + 打印法兰装配
-- [O10_Stand_Base_v2_iso.png](O10_Stand_Base_v2_iso.png)、[O10_Stand_Print_Assembly_preview.png](O10_Stand_Print_Assembly_preview.png)、[O10_Flange_Print_preview.png](O10_Flange_Print_preview.png)：预览
+- [O10_Stand_Base_v2_iso.png](O10_Stand_Base_v2_iso.png)、[O10_Stand_Base_v2_section.png](O10_Stand_Base_v2_section.png)（中心剖面）、[O10_Stand_Print_Assembly_preview.png](O10_Stand_Print_Assembly_preview.png)、[O10_Flange_Print_preview.png](O10_Flange_Print_preview.png)：预览
 - 生成脚本：`make_stand.py`（底座，从 v2 起全高开口槽）、`make_print_flange.py`（打印法兰）
 - 官方原版法兰仍在 [official/](official/README.md)，不覆盖。
 
 ![底座 v2](O10_Stand_Base_v2_iso.png)
+
+![底座 v2 中心剖面（x=0）：Φ27 走线孔 + 18 mm 全高开口槽](O10_Stand_Base_v2_section.png)
 
 ### 改了什么（为什么不再有悬垂）
 
@@ -31,6 +33,7 @@
 - **接口与 v1 相同**：顶部 Φ32.0×2.2 定位沉台、4×M6 热熔螺母孔（PCD50 / 45° 起）、Φ27 中心孔、底板 180×140×12、总高 100。
 - 结果：`O10_Stand_Base_v2` 实心体积约 544 cm³；除底板下沿 0.4 mm 倒角外没有非贴床的朝下表面。  
   （C 槽全高会把 Φ32 沉台在 +Y 侧切开；这是为了让底座自支撑，打印法兰用平面底、靠 4×M6 拧紧。）
+- 实测（Trimesh 逐面统计，底面朝下、与竖直面夹角 >45° 才算悬垂）：底座 **3.08 cm² 且全部落在 z<0.4 mm 的贴床倒角**，打印法兰 **0 cm²**；两件均水密、单实体。
 
 **打印法兰（从官方原件改出，保留手侧关键尺寸）**
 - 去掉 ISO 侧 Φ31.5×1.8 定位凸台 → ISO 面变成平面，打印时 ISO 面贴床，避免整个 Φ63 盘悬垂。

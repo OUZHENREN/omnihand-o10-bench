@@ -160,3 +160,16 @@ def test_fixed_demos_has_peace_entry():
         assert {"pose", "desc", "speed", "hold"} <= set(cfg), name
         assert 0 < cfg["speed"] <= 1.5, name
         assert 0 <= cfg["hold"] <= 3, name
+
+
+def test_peace_tight_presses_thumb_harder():
+    """peace_tight 应比 peace 更内收、更屈曲（更贴近收起的手指）。"""
+    from demos.demo1_grasp.poses import get_pose
+
+    loose, tight = get_pose("peace"), get_pose("peace_tight")
+    assert tight[0] > loose[0]      # thumb_roll 更大
+    assert tight[1] < loose[1]      # thumb_abad 更内收
+    assert tight[2] > loose[2]      # thumb_mcp 更屈
+    assert tight[2] <= 0.84 + 1e-9  # 不超过拇指屈曲上限
+    assert tight[1] >= -1.64 - 1e-9  # 不超过内收下限
+    assert tight[4] == loose[4] and tight[7] == loose[7]  # 其余手指不变

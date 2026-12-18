@@ -44,6 +44,7 @@ python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 --object 
 | `fist` | 快速演示 `quick` | 五指全屈 |
 | `index_thumb_pinch` | 精细捏合 `pinch` | 食指+拇指捏合（由 `sim/tune_pinch.py` 搜出），其余三指保持张开 |
 | `peace` | 比耶手势 `peace` | 食指+中指伸展、无名指+小指收拢、拇指压住；V 张角受机构限制约 14°（只有食指能侧摆） |
+| `peace_tight` | 比耶·加强啮合 | 拇指 roll 0.80 / abad -1.60 / mcp 0.84，指腹贴到收起的小指上（仿真 0.92 mm 间隙） |
 
 > 可通过 `scripts/calibrate_poses.py --capture <名>` 将实测微调后的姿态写入 `config/poses.yaml`，`get_pose()` 会自动优先使用标定值。
 

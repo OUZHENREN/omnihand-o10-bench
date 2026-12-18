@@ -234,10 +234,10 @@
       "problemMatcher": []
     },
     {
-      "label": "㉚ 一键比耶（speed 1.2）",
-      "detail": "点一下即可：自动拉起 can0（usbipd attach + 驱动 + 1M/5M FD）→ 直接做「比耶」手势 3 次（speed 1.2 / 保持 1.0 s）。真机会动：确认 24 V / 限流 1.50 A、底座固定、周围 30 cm 无人再运行；异常直接按电源 OFF。",
+      "label": "㉚ 一键比耶（贴紧版 · speed 1.2）",
+      "detail": "点一下即可：自动拉起 can0（usbipd attach + 驱动 + 1M/5M FD）→ 做「比耶·贴紧版」3 次（thumb 贴住收起的小指约 1.3 mm，speed 1.2 / 保持 1.0 s）。真机会动：确认 24 V / 限流 1.50 A、底座固定、周围 30 cm 无人再运行；异常直接按电源 OFF。",
       "type": "shell",
-      "command": "./scripts/bringup_can.sh && .venv/bin/python demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 3 --speed 1.2 --hold 1.0",
+      "command": "./scripts/bringup_can.sh && .venv/bin/python demos/demo1_grasp/fixed_demos.py --demo peace_fit --yes --cycles 3 --speed 1.2 --hold 1.0",
       "options": {
         "cwd": "${workspaceFolder}"
       },

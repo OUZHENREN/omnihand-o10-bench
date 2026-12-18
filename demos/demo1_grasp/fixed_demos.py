@@ -36,6 +36,12 @@ DEMOS = {
         "speed": 0.5,
         "hold": 0.4,
     },
+    "peace_fit": {
+        "pose": "peace_fit",
+        "desc": "比耶（贴紧版）：拇指刚刚贴到收起的小指上，不压死",
+        "speed": 1.2,
+        "hold": 1.0,
+    },
     "peace": {
         "pose": "peace",
         "desc": "比耶：食指+中指伸展，无名指+小指收拢，拇指压住",

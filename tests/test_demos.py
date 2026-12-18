@@ -154,7 +154,7 @@ def test_peace_pose_semantics():
 def test_fixed_demos_has_peace_entry():
     from demos.demo1_grasp.fixed_demos import DEMOS
 
-    assert set(DEMOS) == {"quick", "pinch", "peace"}
+    assert set(DEMOS) == {"quick", "pinch", "peace", "peace_fit"}
     assert DEMOS["peace"]["pose"] == "peace"
     for name, cfg in DEMOS.items():
         assert {"pose", "desc", "speed", "hold"} <= set(cfg), name
@@ -173,3 +173,14 @@ def test_peace_tight_presses_thumb_harder():
     assert tight[2] <= 0.84 + 1e-9  # 不超过拇指屈曲上限
     assert tight[1] >= -1.64 - 1e-9  # 不超过内收下限
     assert tight[4] == loose[4] and tight[7] == loose[7]  # 其余手指不变
+
+
+def test_peace_fit_only_changes_thumb_vs_tight():
+    """peace_fit 与 peace_tight 只差拇指：roll 更大、内收更浅（不压死），手指部分完全一致。"""
+    from demos.demo1_grasp.poses import get_pose
+
+    tight, fit = get_pose("peace_tight"), get_pose("peace_fit")
+    assert fit[3:] == tight[3:]          # 食指/中指/无名指/小指不变
+    assert fit[0] > tight[0]             # thumb_roll 更大
+    assert fit[1] > tight[1]             # thumb_abad 内收更浅（-1.44 > -1.60）
+    assert fit[2] == tight[2]            # thumb_mcp 同为上限 0.84

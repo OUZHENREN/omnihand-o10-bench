@@ -90,6 +90,7 @@ python3 sim/train_smoke.py       # 打印 PPO ... 训练完成
 | 姿态标定 | `python3 scripts/calibrate_poses.py --show` / `--capture 名字` |
 | 夹持电流标定 | `python3 scripts/calibrate_grasp.py --object 海绵块 --interactive --yes` |
 | 仿真冒烟 | `python3 sim/train_smoke.py` |
+| MuJoCo 手调姿态（拖滑块） | `python3 scripts/tune_pose_mujoco.py --init peace --save peace_tuned` |
 | 跑测试 | `ruff check . && pytest` |
 
 ---

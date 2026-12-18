@@ -50,6 +50,7 @@ scripts:
   - { path: scripts/export_env.sh,           group: 环境, title: 导出 requirements-lock,   owner: lead }
   - { path: scripts/self_check.sh,           group: 环境, title: 环境体检,                 owner: lead }
   - { path: scripts/check_md_links.py,       group: 环境, title: 文档相对链接检查,         owner: lead }
+  - { path: scripts/worklog_check.py,        group: 环境, title: 工作日志结构校验,        owner: lead }
   - { path: scripts/doc_index.py,            group: 环境, title: 生成本总览 + 台账校验,    owner: lead }
   - { path: scripts/bringup_can.sh,          group: 真机, title: 拉起 can0（1M/5M）,       owner: gaoyuan }
   - { path: scripts/can_diag.sh,             group: 真机, title: CAN 链路体检,            owner: gaoyuan }
@@ -65,6 +66,8 @@ scripts:
   - { path: scripts/fetch_references.sh,     group: 工具, title: 拉取参考开源仓库,          owner: lead }
   - { path: scripts/install_git_hooks.sh,    group: 工具, title: 装 pre-push 钩子,           owner: lead }
   - { path: scripts/release.sh,              group: 工具, title: 打 tag + 生成 Release 说明, owner: lead }
+  - { path: scripts/export_hand_stl.py,        group: 工具, title: 导出整手合并 STL,      owner: lead }
+  - { path: scripts/tune_pose_mujoco.py,      group: 工具, title: MuJoCo 手动调姿态（滑块）→ pose, owner: gaoyuan }
   - { path: print/make_chessboard.py,           group: 工具, title: 生成棋盘格 PDF,        owner: lead }
   - { path: print/make_safety_checklist.py,     group: 工具, title: 生成安全清单 PDF,      owner: lead }
   - { path: scripts/gh_release_upload.sh,    group: 工具, title: 上传 Release 附件,          owner: lead }
@@ -77,6 +80,7 @@ scripts:
   - { path: demos/demo2_vision_grasp/detect_tags.py,      group: Demo2, title: AprilTag 检测, owner: gaoyuan }
   - { path: demos/demo2_vision_grasp/select.py,           group: Demo2, title: 抓取位姿选择,  owner: gaoyuan }
   - { path: demos/demo2_vision_grasp/vision_grasp.py,     group: Demo2, title: 视觉抓取串联,  owner: gaoyuan }
+  - { path: scripts/export_hand_stl.py,        group: 工具, title: 导出整手合并 STL,      owner: lead }
   - { path: print/make_chessboard.py,                     group: 工具,  title: 生成棋盘格标定板 PDF, owner: lead }
   - { path: sim/load_model.py,     group: 仿真, title: 加载 MuJoCo 模型,  owner: fenglianpeng }
   - { path: sim/urdf_check.py,     group: 仿真, title: URDF 与限位一致性, owner: fenglianpeng }

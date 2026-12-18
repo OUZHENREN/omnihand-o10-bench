@@ -28,6 +28,9 @@ python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 2 --speed 0
 python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2
 # 或直接点 VS Code 任务「㉚ 一键比耶（speed 1.2）」（自动拉起 can0，跑 3 次）
 
+# 想手调姿态：MuJoCo 窗口里拖滑块，关窗口即打印角度，--save 直接写 poses.yaml
+python3 scripts/tune_pose_mujoco.py --init peace --save peace_tuned
+
 # 4. 深度扫描（找"刚好不塌/不滑"的那一档）
 python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 1.0
 python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 --object 海绵块 --yes --record

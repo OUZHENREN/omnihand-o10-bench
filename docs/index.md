@@ -63,6 +63,7 @@
 | `scripts/export_env.sh` | 导出 requirements-lock | 负责人 |
 | `scripts/self_check.sh` | 环境体检 | 负责人 |
 | `scripts/check_md_links.py` | 文档相对链接检查 | 负责人 |
+| `scripts/worklog_check.py` | 工作日志结构校验 | 负责人 |
 | `scripts/doc_index.py` | 生成本总览 + 台账校验 | 负责人 |
 
 **真机**
@@ -93,9 +94,12 @@
 | `scripts/fetch_references.sh` | 拉取参考开源仓库 | 负责人 |
 | `scripts/install_git_hooks.sh` | 装 pre-push 钩子 | 负责人 |
 | `scripts/release.sh` | 打 tag + 生成 Release 说明 | 负责人 |
+| `scripts/export_hand_stl.py` | 导出整手合并 STL | 负责人 |
+| `scripts/tune_pose_mujoco.py` | MuJoCo 手动调姿态（滑块）→ pose | 高源 |
 | `print/make_chessboard.py` | 生成棋盘格 PDF | 负责人 |
 | `print/make_safety_checklist.py` | 生成安全清单 PDF | 负责人 |
 | `scripts/gh_release_upload.sh` | 上传 Release 附件 | 负责人 |
+| `scripts/export_hand_stl.py` | 导出整手合并 STL | 负责人 |
 | `print/make_chessboard.py` | 生成棋盘格标定板 PDF | 负责人 |
 
 **Demo1**
@@ -132,7 +136,7 @@
 09:00 站会 10 分钟 → 上机前 ./scripts/pre_demo_check.sh
 上午 高源真机（09:00–13:00） / 下午 冯连鹏真机（14:00–18:00）
 收工  python3 scripts/open_pose.py --yes → 断电 → git commit 存档 → 群里打卡
-       工作日志记录在 docs/worklogs/YYYY-MM/（一天一篇）
+       日志：有进展就追加 docs/worklogs/YYYY-MM/（一天一篇）→ 立刻 sync_obsidian.sh
 推送  本地 commit 随便存；远程只在“一块功能做完”时 git push origin dev/<名字>
 ```
 

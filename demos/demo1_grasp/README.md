@@ -6,8 +6,8 @@
 
 | 文件 | 作用 |
 | :--- | :--- |
-| `poses.py` | 抓握姿态库（`open` / `pre_grasp` / `pinch` / `power` / `fist` / `index_thumb_pinch`），支持 `config/poses.yaml` 标定覆盖并按官方限位校验 |
-| `fixed_demos.py` | 两个固定演示动作：`quick`（握拳 ↔ 张开）、`pinch`（食指+拇指捏合，其余三指保持张开） |
+| `poses.py` | 抓握姿态库（`open` / `pre_grasp` / `pinch` / `power` / `fist` / `index_thumb_pinch` / `peace`），支持 `config/poses.yaml` 标定覆盖并按官方限位校验 |
+| `fixed_demos.py` | 三个固定演示动作：`quick`（握拳 ↔ 张开）、`pinch`（食指+拇指捏合，其余三指保持张开）、`peace`（比耶） |
 | `grasp_demo.py` | 最小闭环：张开 → 预抓握 → 限力挤压/接触闭合 → 保持 → 张开，可写 CSV |
 | `sweep_grasp.py` | **参数扫描**：在预抓握与目标姿态之间按深度逐档闭合，张开后再人工记录结果 |
 | `analyze_results.py` | 汇总 CSV → 成功率表 + 柱状图 |
@@ -22,9 +22,10 @@ python3 demos/demo1_grasp/grasp_demo.py --object 海绵块
 # 2. 真机执行：软物体推荐 --squeeze-current（位置流送 + 电流到限回退 + 力收敛）
 python3 demos/demo1_grasp/grasp_demo.py --object 海绵块 --yes --squeeze-current 350 --hold 1.5 --record --operator 高源
 
-# 3. 两个固定演示
+# 3. 三个固定演示
 python3 demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 3 --speed 1.0
 python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 2 --speed 0.5
+python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2 --hold 1.5
 
 # 4. 深度扫描（找"刚好不塌/不滑"的那一档）
 python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 1.0
@@ -41,6 +42,7 @@ python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 --object 
 | `power` | 海绵、水瓶 | 五指包握 |
 | `fist` | 快速演示 `quick` | 五指全屈 |
 | `index_thumb_pinch` | 精细捏合 `pinch` | 食指+拇指捏合（由 `sim/tune_pinch.py` 搜出），其余三指保持张开 |
+| `peace` | 比耶手势 `peace` | 食指+中指伸展、无名指+小指收拢、拇指压住；V 张角受机构限制约 14°（只有食指能侧摆） |
 
 > 可通过 `scripts/calibrate_poses.py --capture <名>` 将实测微调后的姿态写入 `config/poses.yaml`，`get_pose()` 会自动优先使用标定值。
 

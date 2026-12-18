@@ -133,3 +133,30 @@ def test_index_thumb_pinch_keeps_other_fingers_open():
     assert angles[5] < 0.1            # 中指张开
     assert angles[7] < 0.1            # 无名指张开
     assert angles[9] < 0.1            # 小指张开
+
+
+def test_peace_pose_semantics():
+    """比耶：食指/中指伸展，无名指/小指收拢，拇指压在收起的两指上。"""
+    from demos.demo1_grasp.poses import get_pose
+
+    angles = get_pose("peace")
+    assert len(angles) == 10
+    assert angles[4] < 0.1            # 食指伸展
+    assert angles[5] < 0.1            # 中指伸展
+    assert angles[7] > 1.3            # 无名指收拢
+    assert angles[9] > 1.3            # 小指收拢
+    assert angles[3] <= -0.1          # 食指侧摆张开，拉出 V 形
+    assert angles[0] > 0.4            # 拇指 roll 压向掌心
+    assert angles[1] < -1.2           # 拇指内收
+    assert angles[2] > 0.6            # 拇指屈曲压住收起的无名指/小指
+
+
+def test_fixed_demos_has_peace_entry():
+    from demos.demo1_grasp.fixed_demos import DEMOS
+
+    assert set(DEMOS) == {"quick", "pinch", "peace"}
+    assert DEMOS["peace"]["pose"] == "peace"
+    for name, cfg in DEMOS.items():
+        assert {"pose", "desc", "speed", "hold"} <= set(cfg), name
+        assert 0 < cfg["speed"] <= 1.5, name
+        assert 0 <= cfg["hold"] <= 3, name

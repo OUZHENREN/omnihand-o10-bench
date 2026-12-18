@@ -25,7 +25,7 @@ python3 demos/demo1_grasp/grasp_demo.py --object 海绵块 --yes --squeeze-curre
 # 3. 三个固定演示
 python3 demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 3 --speed 1.0
 python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 2 --speed 0.5
-python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2 --hold 1.5
+python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2
 
 # 4. 深度扫描（找"刚好不塌/不滑"的那一档）
 python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 1.0

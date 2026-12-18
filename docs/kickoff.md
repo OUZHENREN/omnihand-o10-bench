@@ -85,7 +85,7 @@ python3 sim/train_smoke.py       # 打印 PPO ... 训练完成
 | 张开五指 | `python3 scripts/open_pose.py --yes` |
 | 固定演示①快速开合 | `python3 demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 5 --speed 1.0` |
 | 固定演示②食指+拇指捏合 | `python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 3 --speed 0.5` |
-| 固定演示③比耶手势 | `python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2 --hold 1.5` |
+| 固定演示③比耶手势 | `python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2` |
 | 抓取（Demo 1） | `python3 demos/demo1_grasp/grasp_demo.py --object 海绵块 --yes --record` |
 | 姿态标定 | `python3 scripts/calibrate_poses.py --show` / `--capture 名字` |
 | 夹持电流标定 | `python3 scripts/calibrate_grasp.py --object 海绵块 --interactive --yes` |

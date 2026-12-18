@@ -12,7 +12,7 @@
     python3 demos/demo1_grasp/fixed_demos.py --demo quick            # 看计划
     python3 demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 5 --speed 1.0
     python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 3 --speed 0.5
-    python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2 --hold 1.5
+    python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2            # 默认 speed 1.2 / hold 1.0
 """
 
 from __future__ import annotations
@@ -39,8 +39,10 @@ DEMOS = {
     "peace": {
         "pose": "peace",
         "desc": "比耶：食指+中指伸展，无名指+小指收拢，拇指压住",
-        "speed": 0.4,
-        "hold": 1.5,
+        # 2026-12-18 真机实测：0.6 / 1.0 / 1.5 三档都平滑完成，峰值电流 ≤31 mA。
+        # 默认取 1.2 兼顾速度与余量；想更快可 --speed 1.5（已实测干净，勿超 1.5）。
+        "speed": 1.2,
+        "hold": 1.0,
     },
 }
 

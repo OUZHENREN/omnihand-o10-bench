@@ -11,7 +11,7 @@
 | 张五指 | `python3 scripts/open_pose.py --yes` | 复位动作，演示开始/结束用 |
 | **① 快速闭合/张开** | `python3 demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 5 --speed 1.0` | 握拳 ↔ 张开，展示响应速度 |
 | **② 食指+拇指捏合** | `python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 3 --speed 0.5` | 食指与拇指捏合，**其余三指保持张开**（🤌） |
-| **③ 比耶（V）** | `python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2 --hold 1.5` | 食指+中指伸展、无名指+小指收拢、拇指压住；受机构限制 V 张角约 14° |
+| **③ 比耶（V）** | `python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2` | 食指+中指伸展、无名指+小指收拢、拇指压住；受机构限制 V 张角约 14° |
 | 多形态抓取 | `python3 demos/demo1_grasp/grasp_demo.py --object 海绵块 --yes --squeeze-current 350` | Demo 1 主流程（限力挤压） |
 
 演示前先跑：`./scripts/pre_demo_check.sh`（只读预检）。必读：[safety_audit.md](safety_audit.md)。

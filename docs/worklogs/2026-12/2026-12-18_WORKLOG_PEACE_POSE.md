@@ -18,6 +18,8 @@
 | 09:20 | 离屏渲染核对姿态外观 | 两指伸展、三指收拢，可辨认 V |
 | 09:22 | 写入 `peace` 姿态 + `fixed_demos` 三个演示 | dry-run 输出正确 |
 | 09:23 | 补单测、更新 3 份文档、存入渲染图 | 单测与文档检查通过 |
+| 09:31–09:33 | 三档提速试跑（0.6 / 1.0 / 1.5） | 全部平滑，峰值 ≤31 mA；默认改 1.2 |
+| 09:36–09:38 | 加 VS Code 一键任务 + bringup 已就绪复用 | 一键任务实跑 3/3 通过 |
 
 ## 三、分节详情
 
@@ -54,6 +56,13 @@
 | `tests/test_demos.py` | 新增 `test_peace_pose_semantics`、`test_fixed_demos_has_peace_entry` |
 | `docs/demos.md`、`docs/kickoff.md`、`demos/demo1_grasp/README.md` | 补第 ③ 个演示命令与姿态说明 |
 | `docs/img/pose_peace_mujoco*.png` | MuJoCo 渲染图，便于对照 |
+
+### 3.3 一键任务与 bringup 复用（09:36–09:38）
+
+- 新增 VS Code 任务 `㉚ 一键比耶（speed 1.2）`：`bringup_can.sh` → `fixed_demos.py --demo peace --yes --cycles 3 --speed 1.2 --hold 1.0`。
+- 发现问题：`bringup_can.sh` 即使 `can0` 已 UP 也会走 `sudo -E` 重跑，VS Code 任务里会弹密码甚至失败。
+- 修法：脚本加「阶段 0.5」——若 `${IFACE}` 已 `state UP`、带 `<FD>` 且 `bitrate/dbitrate` 与目标一致，直接打印复用并 `exit 0`，不再要 root。
+- 实跑：`can0 已 UP + FD（1000000/5000000），直接复用，无需 root`（0.04 s），随后任务 3/3 次 `completed`，峰值 32/28/25 mA，全程 11.5 s。
 
 ## 校验
 

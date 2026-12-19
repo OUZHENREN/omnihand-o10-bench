@@ -1,33 +1,37 @@
 #!/usr/bin/env python3
-"""从官方 O10 连接法兰生成“可无支撑打印版”法兰。
+"""生成“可无支撑打印版” O10 连接法兰（v3，按官方原件最小改动）。
 
-官方原件的腕侧几何（Φ38.2 凸台、两条 16 mm 径向槽、4×Φ3.3 径向孔）对 FDM
-非常不友好：两条槽有水平“屋顶”，径向孔也有上半圆悬空；ISO 侧的 Φ31.5
-凸台又会让整个 Φ63 法兰盘变成大悬垂。本脚本只改打印相关几何，保留手侧
-的关键配合尺寸：
+做法：几乎完全保留官方原件 `cad/official/O10_Flange_Small.step` 的几何，**只去掉
+ISO 侧的 Φ31.5×1.8 定位凸台**。原因是这个凸台位于最底面，如果留着，打印时整个
+Φ63 圆盘会在离床 1.8 mm 处向外悬空 15.75 mm，必须加支撑；把凸台削平后，Φ63 的
+ISO 平面直接贴床，全件就只剩很小的桥接：
 
-  1. 去掉 ISO 侧的 Φ31.5 定位凸台 → ISO 面变成平面（仍保留 4×M6 通孔/沉孔、
-     Φ26 中心孔）。打印时 ISO 面贴床，不产生大悬垂。
-  2. 把 -Y 侧的 16 mm 槽从腕侧开口一直切到现在的高度；+Y 侧原本就开口。
-     这样两条槽都没有“屋顶”，不会在槽内生成支撑。
-  3. 把 4×Φ3.3 径向孔的上半圆打开成 U 形缺口（从腕侧面向下切到孔轴高度），
-     保留下半圆，拧螺钉时仍能导向；不再有横向圆孔的悬空上半圆。
-  4. 顺手去掉两条槽顶缘的 R2 小圆角（官方原件的倒圆），避免切片器把它们
-     识别成小块悬垂；槽底/侧壁的配合面不动。
+  * 中心孔 Φ28→Φ26 的台阶：1 mm 宽的圆环（1 mm 桥，任何 FDM 都能搭）；
+  * 4×Φ3.3 径向孔：Φ3.3 的横孔，顶多半圆 3.3 mm 桥；
+  * 两条 16 mm 槽：从腕侧开口向下，槽底朝上，属自支撑。
 
-几何来源：`cad/official/O10_Flange_Small.step`（只读参考件）；输出：
-  cad/O10_Flange_Print.step / .stl
-  cad/O10_Stand_Print_Assembly.step（底座 v2 + 本法兰）
-  cad/O10_Flange_Print_preview.png（若加 --render）
+**不再**把 4×Φ3.3 径向孔切成 U 形缺口、也不再把 -Y 槽加深刻穿——上一版那样做是
+过度修改：官方这 4 个孔本来就是贯穿 Φ38.2 凸台壁、通到中心孔的（Φ3.3 是 M3 螺钉
+的过孔，螺钉从外侧穿进、锁到手腕一侧），属于原始设计，不该动。
+
+保留的手侧关键尺寸（与官方一致）：
+  - Φ38.2 凸台，高 8.8（含起始 C0.64 倒角）
+  - 两条 16 mm 径向槽：+Y 槽深约 11.5、-Y 槽深约 19.5（从腕侧面量）
+  - 4×Φ3.3 径向贯穿孔，位于 30° / 150° / 210° / 330°、距腕侧面 3.8 mm
+  - 中心孔 Φ28 → Φ26（z≈19 处台阶）
+机器人侧（与官方一致，仅去掉凸台）：
+  - Φ63 外圆、45° 倒棱
+  - 4×Φ6.6 通孔，PCD 50，45° 分布；腕侧 Φ11×约 7 深沉孔
+  - 总高 26.8 mm（与官方一致，仅少了凸台；凸台本来就在 26.8 以上）
+
+输出：
+  cad/O10_Flange_Print.step / .stl        打印法兰（ISO 面 Z=0，腕侧朝上）
+  cad/O10_Stand_Print_Assembly.step      底座 v2 + 本法兰的装配
+  cad/O10_Flange_Print_preview.png       （--render）
 
 用法：
-    pip install cadquery        # 可选工具依赖，不在项目运行依赖里
-    python3 cad/make_print_flange.py
+    pip install cadquery
     python3 cad/make_print_flange.py --render
-
-注意：手侧的 -Y 槽和 4 个径向孔从“封闭”变成“腕侧开口”，这是为无支撑打印
-做的取舍。先打印一个试装；如果手侧必须保持原厂封闭槽，改用官方金属法兰或
-按官方原件加支撑打印。底座 v2 仍保留 Φ32 定位沉台和 4×M6，原厂法兰也能装。
 """
 
 from __future__ import annotations
@@ -39,53 +43,23 @@ OUT = Path(__file__).resolve().parent
 OFFICIAL = OUT / "official" / "O10_Flange_Small.step"
 BASE = OUT / "O10_Stand_Base_v2.step"
 
-ISO_TOP = 26.8  # 官方 ISO 面 z；以上只有 Φ31.5 定位凸台
-SLOT_HALF_W = 8.0  # 16 mm 宽
-SLOT_INNER = 16.0  # 槽底到轴线 16 mm
-SLOT_Y_MINUS_TOP = 18.0  # 翻转后 -Y 槽在腕侧的原上沿（ISO 坐标）
-RADIAL_HOLE_Z = 23.0  # 翻转后 4×Φ3.3 孔的轴线高度（ISO 坐标）
-RADIAL_HOLE_D = 3.3
+ISO_FACE_Z = 26.8  # 官方零件：Φ63 平面（ISO 9409 贴合面）所在高度
+SPIGOT_H = 1.8  # Φ31.5 定位凸台高度
 
 
 def build():
-    """返回可打印法兰实体（mm，ISO 面 Z=0，腕侧面 Z=26.8）。"""
+    """返回可打印法兰实体（mm，ISO 面 Z=0，腕侧面朝上）。"""
     import cadquery as cq
 
     flange = cq.importers.importStep(str(OFFICIAL)).val()
 
-    # 1) 去掉 ISO 侧 Φ31.5×1.8 定位凸台（官方 ISO 面在 z=26.8）
-    flange = flange.cut(cq.Solid.makeBox(200, 200, 20, pnt=cq.Vector(-100, -100, ISO_TOP)))
+    # 唯一改动：削掉 ISO 侧 Φ31.5×1.8 定位凸台，让 Φ63 平面贴床
+    flange = flange.cut(cq.Solid.makeBox(200, 200, 20, pnt=cq.Vector(-100, -100, ISO_FACE_Z)))
 
-    # 翻转让 ISO 面贴床、腕侧朝上：z' = 26.8 - z；绕 Y 翻转，保持 ±Y 槽方位
+    # 翻成“ISO 面朝下、腕侧朝上”：z' = 26.8 − z（绕 Y 转 180°，±Y 槽方位不变）
     flange = flange.rotate(cq.Vector(0, 0, 0), cq.Vector(0, 1, 0), 180).translate(
-        cq.Vector(0, 0, ISO_TOP)
+        cq.Vector(0, 0, ISO_FACE_Z)
     )
-
-    # 2) -Y 侧 16 mm 槽：从腕侧面一直切到原上沿，去掉“屋顶”
-    flange = flange.cut(
-        cq.Solid.makeBox(
-            SLOT_HALF_W * 2,
-            44.0,
-            ISO_TOP - SLOT_Y_MINUS_TOP,
-            pnt=cq.Vector(-SLOT_HALF_W, -60.0, SLOT_Y_MINUS_TOP),
-        )
-    )
-
-    # 3) 4×Φ3.3 径向孔：把轴线上方打开成 U 形缺口（下半圆保留）
-    for angle in (30.0, 150.0, 210.0, 330.0):
-        notch = cq.Solid.makeBox(
-            10.0,
-            RADIAL_HOLE_D,
-            ISO_TOP - RADIAL_HOLE_Z,
-            pnt=cq.Vector(13.5, -RADIAL_HOLE_D / 2, RADIAL_HOLE_Z),
-        ).rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), angle)
-        flange = flange.cut(notch)
-
-    # 4) 去掉两条槽顶缘的 R2 小圆角（切片器会把它当小块悬垂）；
-    #    -Y 侧在开口后还残留原槽顶的圆角带，单独切掉。
-    flange = flange.cut(cq.Solid.makeBox(SLOT_HALF_W * 2, 44.0, 1.5, pnt=cq.Vector(-SLOT_HALF_W, 16.0, 25.3)))
-    flange = flange.cut(cq.Solid.makeBox(SLOT_HALF_W * 2, 44.0, 1.8, pnt=cq.Vector(-SLOT_HALF_W, -60.0, 16.5)))
-
     return flange.clean()
 
 
@@ -95,12 +69,12 @@ def export(part) -> None:
     step = OUT / "O10_Flange_Print.step"
     stl = OUT / "O10_Flange_Print.stl"
     exporters.export(part, str(step), exportType="STEP")
-    exporters.export(part, str(stl), exportType="STL", tolerance=0.05, angularTolerance=0.1)
+    exporters.export(part, str(stl), exportType="STL", tolerance=0.04, angularTolerance=0.1)
     print(f"✅ {step.name} / {stl.name}")
 
 
 def export_assembly(part) -> None:
-    """底座 v2 + 打印法兰，法兰 ISO 面贴底座顶面（Z=100）。"""
+    """底座 v2 + 打印法兰：法兰 ISO 面贴底座顶面（Z=100）。"""
     import cadquery as cq
 
     if not BASE.exists():
@@ -109,63 +83,154 @@ def export_assembly(part) -> None:
     base = cq.importers.importStep(str(BASE)).val()
     asm = cq.Assembly(name="O10_Stand_Print_Assembly")
     asm.add(base, name="O10_Stand_Base_v2", color=cq.Color(0.49, 0.60, 0.72))
-    asm.add(part.translate(cq.Vector(0, 0, 100.0)), name="O10_Flange_Print", color=cq.Color(0.35, 0.38, 0.42))
+    asm.add(
+        part.translate(cq.Vector(0, 0, 100.0)),
+        name="O10_Flange_Print",
+        color=cq.Color(0.35, 0.38, 0.42),
+    )
     path = OUT / "O10_Stand_Print_Assembly.step"
     asm.save(str(path), exportType="STEP")
     print(f"✅ {path.name}")
 
 
-def render() -> None:
-    """用 trimesh + matplotlib 出一张装配预览（不依赖图形界面）。"""
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    import numpy as np
+def report_overhang(stl: Path) -> None:
+    """统计朝下非贴床面，用于判断是否需要支撑。"""
     import trimesh
-    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-    if not (OUT / "O10_Stand_Base_v2.stl").exists():
-        print("⚠️ 未找到底座 v2 STL，跳过渲染")
-        return
-    base = trimesh.load(OUT / "O10_Stand_Base_v2.stl", force="mesh")
-    flange = trimesh.load(OUT / "O10_Flange_Print.stl", force="mesh")
-    flange.apply_translation((0, 0, 100.0))
+    mesh = trimesh.load(str(stl), force="mesh")
+    n = mesh.face_normals
+    z = mesh.triangles_center[:, 2]
+    area = mesh.area_faces
+    sel = (n[:, 2] < -0.05) & (z > 0.2)
+    print(
+        f"   朝下非贴床面积 {area[sel].sum():.0f} mm²"
+        f"（其中水平面 {area[sel & (n[:, 2] < -0.95)].sum():.0f} mm²）"
+    )
 
-    light = np.array([0.35, -0.55, 0.75])
-    light = light / np.linalg.norm(light)
-    fig = plt.figure(figsize=(12, 9), dpi=100)
-    ax = fig.add_subplot(111, projection="3d")
-    for mesh, color in [(base, (0.49, 0.60, 0.72)), (flange, (0.35, 0.38, 0.42))]:
-        tris = mesh.vertices[mesh.faces]
-        shade = np.clip(mesh.face_normals @ light, 0.25, 1.0)
-        colors = np.clip(np.array(color)[None, :] * shade[:, None], 0, 1)
-        ax.add_collection3d(Poly3DCollection(tris, facecolors=colors, edgecolors="none", linewidths=0))
-    b = trimesh.util.concatenate([base, flange]).bounds
-    c = (b[0] + b[1]) / 2
-    r = (b[1] - b[0]).max() / 2
-    ax.set_xlim(c[0] - r, c[0] + r)
-    ax.set_ylim(c[1] - r, c[1] + r)
-    ax.set_zlim(c[2] - r, c[2] + r)
-    ax.set_box_aspect((1, 1, 1))
-    ax.view_init(elev=25, azim=-55)
-    ax.set_axis_off()
-    fig.subplots_adjust(0, 0, 1, 1)
-    path = OUT / "O10_Stand_Print_Assembly_preview.png"
-    fig.savefig(path, dpi=100, facecolor="white")
-    print(f"✅ {path.name}")
+
+def render() -> None:
+    """VTK 离屏渲染：法兰单体 + 装配。"""
+    import vtk
+
+    def read_stl(p):
+        r = vtk.vtkSTLReader()
+        r.SetFileName(str(p))
+        r.Update()
+        return r.GetOutput()
+
+    def add(ren, poly, color):
+        nrm = vtk.vtkPolyDataNormals()
+        nrm.SetInputData(poly)
+        nrm.SetFeatureAngle(35)
+        nrm.Update()
+        mp = vtk.vtkPolyDataMapper()
+        mp.SetInputConnection(nrm.GetOutputPort())
+        act = vtk.vtkActor()
+        act.SetMapper(mp)
+        pr = act.GetProperty()
+        pr.SetColor(*color)
+        pr.SetInterpolationToPhong()
+        pr.SetSpecular(0.25)
+        pr.SetSpecularPower(30)
+        pr.SetDiffuse(0.85)
+        pr.SetAmbient(0.15)
+        ren.AddActor(act)
+        fe = vtk.vtkFeatureEdges()
+        fe.SetInputData(poly)
+        fe.FeatureEdgesOn()
+        fe.BoundaryEdgesOff()
+        fe.NonManifoldEdgesOff()
+        fe.ManifoldEdgesOff()
+        fe.SetFeatureAngle(40)
+        fe.Update()
+        em = vtk.vtkPolyDataMapper()
+        em.SetInputConnection(fe.GetOutputPort())
+        em.ScalarVisibilityOff()
+        ea = vtk.vtkActor()
+        ea.SetMapper(em)
+        ea.GetProperty().SetColor(0.14, 0.16, 0.18)
+        ea.GetProperty().SetOpacity(0.6)
+        ren.AddActor(ea)
+
+    def shoot(actors_fn, path, campos, focal, scale, size=(1200, 1000)):
+        ren = vtk.vtkRenderer()
+        ren.SetBackground(1, 1, 1)
+        for pos, inten in [((300, -400, 500), 0.9), ((-350, 250, 300), 0.35)]:
+            lt = vtk.vtkLight()
+            lt.SetPosition(*pos)
+            lt.SetFocalPoint(0, 0, 50)
+            lt.SetIntensity(inten)
+            ren.AddLight(lt)
+        actors_fn(ren)
+        cam = ren.GetActiveCamera()
+        cam.SetPosition(*campos)
+        cam.SetFocalPoint(*focal)
+        cam.SetViewUp(0, 0, 1)
+        cam.SetParallelProjection(True)
+        cam.SetParallelScale(scale)
+        ren.ResetCameraClippingRange()
+        win = vtk.vtkRenderWindow()
+        win.SetOffScreenRendering(1)
+        win.AddRenderer(ren)
+        win.SetSize(*size)
+        win.Render()
+        f = vtk.vtkWindowToImageFilter()
+        f.SetInput(win)
+        f.SetInputBufferTypeToRGBA()
+        f.ReadFrontBufferOff()
+        f.Update()
+        wr = vtk.vtkPNGWriter()
+        wr.SetFileName(str(path))
+        wr.SetInputConnection(f.GetOutputPort())
+        wr.Write()
+        print(f"✅ {path.name}")
+
+    flange = read_stl(OUT / "O10_Flange_Print.stl")
+    shoot(
+        lambda ren: add(ren, flange, (0.42, 0.46, 0.52)),
+        OUT / "O10_Flange_Print_preview.png",
+        (100, -140, 110),
+        (0, 0, 12),
+        46,
+        size=(900, 900),
+    )
+    base_stl = OUT / "O10_Stand_Base_v2.stl"
+    if base_stl.exists():
+        base = read_stl(base_stl)
+        tf = vtk.vtkTransform()
+        tf.Translate(0, 0, 100)
+        tp = vtk.vtkTransformPolyDataFilter()
+        tp.SetTransform(tf)
+        tp.SetInputData(flange)
+        tp.Update()
+        fl_top = tp.GetOutput()
+
+        def both(ren):
+            add(ren, base, (0.58, 0.70, 0.80))
+            add(ren, fl_top, (0.35, 0.38, 0.43))
+
+        shoot(
+            both,
+            OUT / "O10_Stand_Print_Assembly_preview.png",
+            (230, -300, 260),
+            (0, 0, 62),
+            82,
+        )
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="生成可无支撑打印的 O10 连接法兰")
-    ap.add_argument("--render", action="store_true", help="额外输出装配预览 PNG")
+    ap.add_argument("--render", action="store_true", help="额外输出预览 PNG")
     ap.add_argument("--no-assembly", action="store_true", help="不生成装配 STEP")
     args = ap.parse_args()
 
     part = build()
     bb = part.BoundingBox()
-    print(f"外形 {bb.xlen:.1f} × {bb.ylen:.1f} × {bb.zlen:.1f} mm，体积 {part.Volume()/1000:.1f} cm³")
+    print(
+        f"外形 Φ{bb.xlen:.1f} × 高 {bb.zlen:.1f} mm，体积 {part.Volume() / 1000:.1f} cm³"
+    )
     export(part)
+    report_overhang(OUT / "O10_Flange_Print.stl")
     if not args.no_assembly:
         export_assembly(part)
     if args.render:

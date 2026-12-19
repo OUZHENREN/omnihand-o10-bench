@@ -68,6 +68,7 @@ scripts:
   - { path: scripts/release.sh,              group: 工具, title: 打 tag + 生成 Release 说明, owner: lead }
   - { path: scripts/export_hand_stl.py,        group: 工具, title: 导出整手合并 STL,      owner: lead }
   - { path: scripts/tune_pose_mujoco.py,      group: 工具, title: MuJoCo 手动调姿态（滑块）→ pose, owner: gaoyuan }
+  - { path: scripts/export_hand_web.py,      group: 工具, title: 导出网页手势台模型 hand.json, owner: gaoyuan }
   - { path: print/make_chessboard.py,           group: 工具, title: 生成棋盘格 PDF,        owner: lead }
   - { path: print/make_safety_checklist.py,     group: 工具, title: 生成安全清单 PDF,      owner: lead }
   - { path: scripts/gh_release_upload.sh,    group: 工具, title: 上传 Release 附件,          owner: lead }

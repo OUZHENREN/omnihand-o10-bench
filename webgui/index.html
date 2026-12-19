@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>O10 手势台 · 预览</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <strong>O10 手势台</strong>
+        <span class="tag">M1 · 本地预览</span>
+      </div>
+      <div class="hint">拖动旋转 · 滚轮缩放 · 右键平移</div>
+    </header>
+
+    <main class="layout">
+      <section class="viewer" id="viewer">
+        <div class="views">
+          <button class="viewbtn is-on" data-view="iso">斜视</button>
+          <button class="viewbtn" data-view="palm">掌心</button>
+          <button class="viewbtn" data-view="side">侧面</button>
+        </div>
+
+        <div class="dist" id="dist">
+          <div class="dist-row"><span>拇指 ↔ 食指 指尖</span><b id="dist-ie">--</b></div>
+          <div class="dist-row"><span>拇指 ↔ 小指 指尖</span><b id="dist-tp">--</b></div>
+        </div>
+
+        <div class="loading" id="loading">正在加载手模型…</div>
+        <div class="fatal" id="fatal" hidden></div>
+      </section>
+
+      <aside class="panel" id="panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>预设手势</h2>
+            <span class="muted">来自 poses.py</span>
+          </div>
+          <div class="presets" id="presets"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>整组输入</h2>
+            <span class="muted" id="batch-unit">10 轴 · 单位 °</span>
+          </div>
+          <textarea id="batch" rows="3" spellcheck="false"
+            placeholder="10 个角度，空格分隔：拇指3 + 食指2 + 中指1 + 无名指2 + 小指2"></textarea>
+          <div class="row">
+            <button class="btn primary" id="batch-apply">同步执行</button>
+            <button class="btn" id="batch-copy">读当前值</button>
+            <span class="msg" id="batch-msg"></span>
+          </div>
+        </div>
+
+        <div class="card grow">
+          <div class="card-head">
+            <h2>关节角度</h2>
+            <span class="muted" id="joint-count"></span>
+          </div>
+          <div class="row tight">
+            <button class="btn sm" id="sel-all">全选</button>
+            <button class="btn sm" id="sel-none">清空</button>
+            <span class="spacer"></span>
+            <label class="inline">联动
+              <input type="range" id="nudge" min="-5" max="5" step="1" value="0" />
+              <b id="nudge-val">0°</b>
+            </label>
+            <button class="btn sm" id="nudge-apply">应用</button>
+          </div>
+          <div class="fingers" id="fingers"></div>
+          <p class="note">
+            只有 <b>10 个主动轴</b>可调；灰色的 6 个是被动关节（真机由连杆/弹簧随动），
+            这里固定为 0，接上 MuJoCo/真机后会自动跟着动。
+          </p>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

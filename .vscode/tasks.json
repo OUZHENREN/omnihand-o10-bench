@@ -293,6 +293,27 @@
         "group": "mujoco"
       },
       "problemMatcher": []
+    },
+    {
+      "label": "㉛ 打开手势台（网页预览）",
+      "detail": "启动 webgui 的 Vite 开发服务器（只读预览，不接仿真/真机）；首次会自动 npm install。",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "cd webgui && ([ -d node_modules ] || npm install) && npm run dev"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "focus": true,
+        "panel": "dedicated",
+        "clear": true,
+        "group": "webgui"
+      },
+      "problemMatcher": []
     }
   ]
 }

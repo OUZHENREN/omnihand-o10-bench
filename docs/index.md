@@ -96,6 +96,7 @@
 | `scripts/release.sh` | 打 tag + 生成 Release 说明 | 负责人 |
 | `scripts/export_hand_stl.py` | 导出整手合并 STL | 负责人 |
 | `scripts/tune_pose_mujoco.py` | MuJoCo 手动调姿态（滑块）→ pose | 高源 |
+| `scripts/export_hand_web.py` | 导出网页手势台模型 hand.json | 高源 |
 | `print/make_chessboard.py` | 生成棋盘格 PDF | 负责人 |
 | `print/make_safety_checklist.py` | 生成安全清单 PDF | 负责人 |
 | `scripts/gh_release_upload.sh` | 上传 Release 附件 | 负责人 |

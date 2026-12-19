@@ -1,0 +1,1242 @@
+{
+ "robot": "omnihand_right",
+ "couplings": [
+  {
+   "passive": "R_thumb_pip_joint",
+   "driver": "R_thumb_mcp_joint",
+   "poly": [
+    0.0,
+    1.33,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "passive": "R_thumb_dip_joint",
+   "driver": "R_thumb_mcp_joint",
+   "poly": [
+    0.0,
+    1.846,
+    -0.853,
+    0.28,
+    0.0
+   ]
+  },
+  {
+   "passive": "R_index_dip_joint",
+   "driver": "R_index_pip_joint",
+   "poly": [
+    0.0,
+    2.192,
+    -1.425,
+    0.747,
+    -0.167
+   ]
+  },
+  {
+   "passive": "R_middle_dip_joint",
+   "driver": "R_middle_pip_joint",
+   "poly": [
+    0.0,
+    2.192,
+    -1.425,
+    0.747,
+    -0.167
+   ]
+  },
+  {
+   "passive": "R_ring_dip_joint",
+   "driver": "R_ring_pip_joint",
+   "poly": [
+    0.0,
+    2.192,
+    -1.425,
+    0.747,
+    -0.167
+   ]
+  },
+  {
+   "passive": "R_pinky_dip_joint",
+   "driver": "R_pinky_pip_joint",
+   "poly": [
+    0.0,
+    2.192,
+    -1.425,
+    0.747,
+    -0.167
+   ]
+  }
+ ],
+ "unit": "m",
+ "root": "base_link",
+ "active_joints": [
+  "R_thumb_roll_joint",
+  "R_thumb_abad_joint",
+  "R_thumb_mcp_joint",
+  "R_index_abad_joint",
+  "R_index_pip_joint",
+  "R_middle_pip_joint",
+  "R_ring_abad_joint",
+  "R_ring_pip_joint",
+  "R_pinky_abad_joint",
+  "R_pinky_pip_joint"
+ ],
+ "fingers": [
+  {
+   "key": "thumb",
+   "name": "拇指",
+   "color": "#f59e0b",
+   "joints": [
+    "R_thumb_roll_joint",
+    "R_thumb_abad_joint",
+    "R_thumb_mcp_joint",
+    "R_thumb_pip_joint",
+    "R_thumb_dip_joint"
+   ]
+  },
+  {
+   "key": "index",
+   "name": "食指",
+   "color": "#3b82f6",
+   "joints": [
+    "R_index_abad_joint",
+    "R_index_pip_joint",
+    "R_index_dip_joint"
+   ]
+  },
+  {
+   "key": "middle",
+   "name": "中指",
+   "color": "#22c55e",
+   "joints": [
+    "R_middle_pip_joint",
+    "R_middle_dip_joint"
+   ]
+  },
+  {
+   "key": "ring",
+   "name": "无名指",
+   "color": "#a855f7",
+   "joints": [
+    "R_ring_abad_joint",
+    "R_ring_pip_joint",
+    "R_ring_dip_joint"
+   ]
+  },
+  {
+   "key": "pinky",
+   "name": "小指",
+   "color": "#ec4899",
+   "joints": [
+    "R_pinky_abad_joint",
+    "R_pinky_pip_joint",
+    "R_pinky_dip_joint"
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "name": "R_palm_joint",
+   "type": "fixed",
+   "parent": "base_link",
+   "child": "R_palm",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "lower": 0.0,
+   "upper": 0.0,
+   "active": false,
+   "label": ""
+  },
+  {
+   "name": "R_thumb_roll_joint",
+   "type": "revolute",
+   "parent": "R_palm",
+   "child": "R_thumb_roll_link",
+   "xyz": [
+    0.0,
+    0.018529,
+    0.046851
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "lower": -0.029670597283903602,
+   "upper": 1.1213740444063567,
+   "active": true,
+   "label": "旋转"
+  },
+  {
+   "name": "R_thumb_abad_joint",
+   "type": "revolute",
+   "parent": "R_thumb_roll_link",
+   "child": "R_thumb_abad_link",
+   "xyz": [
+    0.020033,
+    0.004292,
+    0.00075
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "lower": -1.642354826126664,
+   "upper": 0.04537856055185257,
+   "active": true,
+   "label": "侧摆"
+  },
+  {
+   "name": "R_thumb_mcp_joint",
+   "type": "revolute",
+   "parent": "R_thumb_abad_link",
+   "child": "R_thumb_mcp_link",
+   "xyz": [
+    0.0,
+    0.0265,
+    -0.0058001
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 0.8415977653116657,
+   "active": true,
+   "label": "根屈"
+  },
+  {
+   "name": "R_thumb_pip_joint",
+   "type": "revolute",
+   "parent": "R_thumb_mcp_link",
+   "child": "R_thumb_pip_link",
+   "xyz": [
+    0.0,
+    0.036229,
+    0.0026606
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 1.1344640137963142,
+   "active": false,
+   "label": "中节"
+  },
+  {
+   "name": "R_thumb_dip_joint",
+   "type": "revolute",
+   "parent": "R_thumb_pip_link",
+   "child": "R_thumb_dip_link",
+   "xyz": [
+    0.0,
+    0.026054,
+    -0.008672
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 1.1344640137963142,
+   "active": false,
+   "label": "末节"
+  },
+  {
+   "name": "R_thumb_tip_joint",
+   "type": "fixed",
+   "parent": "R_thumb_dip_link",
+   "child": "R_thumb_tip",
+   "xyz": [
+    0.0,
+    0.02311,
+    -0.01374
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "lower": 0.0,
+   "upper": 0.0,
+   "active": false,
+   "label": ""
+  },
+  {
+   "name": "R_index_abad_joint",
+   "type": "revolute",
+   "parent": "R_palm",
+   "child": "R_index_abad_link",
+   "xyz": [
+    -0.00069782,
+    0.026958,
+    0.094423
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "lower": -0.16406094968746698,
+   "upper": 0.0,
+   "active": true,
+   "label": "侧摆"
+  },
+  {
+   "name": "R_index_pip_joint",
+   "type": "revolute",
+   "parent": "R_index_abad_link",
+   "child": "R_index_pip_link",
+   "xyz": [
+    0.001025,
+    0.0,
+    0.017575
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 1.4835298641951802,
+   "active": true,
+   "label": "根屈"
+  },
+  {
+   "name": "R_index_dip_joint",
+   "type": "revolute",
+   "parent": "R_index_pip_link",
+   "child": "R_index_dip_link",
+   "xyz": [
+    -0.0014266,
+    0.0,
+    0.036
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 1.7540558982543013,
+   "active": false,
+   "label": "末节"
+  },
+  {
+   "name": "R_index_tip_joint",
+   "type": "fixed",
+   "parent": "R_index_dip_link",
+   "child": "R_index_tip",
+   "xyz": [
+    -0.00131,
+    0.0,
+    0.03841
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "lower": 0.0,
+   "upper": 0.0,
+   "active": false,
+   "label": ""
+  },
+  {
+   "name": "R_middle_abad_joint",
+   "type": "fixed",
+   "parent": "R_palm",
+   "child": "R_middle_abad_link",
+   "xyz": [
+    -0.0031978,
+    0.0079501,
+    0.096423
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "lower": 0.0,
+   "upper": 0.0,
+   "active": false,
+   "label": "侧摆"
+  },
+  {
+   "name": "R_middle_pip_joint",
+   "type": "revolute",
+   "parent": "R_middle_abad_link",
+   "child": "R_middle_pip_link",
+   "xyz": [
+    0.001025,
+    0.0,
+    0.017575
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 1.4835298641951802,
+   "active": true,
+   "label": "根屈"
+  },
+  {
+   "name": "R_middle_dip_joint",
+   "type": "revolute",
+   "parent": "R_middle_pip_link",
+   "child": "R_middle_dip_link",
+   "xyz": [
+    -0.0014266,
+    0.0,
+    0.036
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 1.7540558982543013,
+   "active": false,
+   "label": "末节"
+  },
+  {
+   "name": "R_middle_tip_joint",
+   "type": "fixed",
+   "parent": "R_middle_dip_link",
+   "child": "R_middle_tip",
+   "xyz": [
+    -0.00131,
+    0.0,
+    0.03841
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "lower": 0.0,
+   "upper": 0.0,
+   "active": false,
+   "label": ""
+  },
+  {
+   "name": "R_ring_abad_joint",
+   "type": "revolute",
+   "parent": "R_palm",
+   "child": "R_ring_abad_link",
+   "xyz": [
+    -0.0021978,
+    -0.01105,
+    0.094423
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 0.16929693744344995,
+   "active": true,
+   "label": "侧摆"
+  },
+  {
+   "name": "R_ring_pip_joint",
+   "type": "revolute",
+   "parent": "R_ring_abad_link",
+   "child": "R_ring_pip_link",
+   "xyz": [
+    0.001025,
+    0.0,
+    0.017575
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 1.4835298641951802,
+   "active": true,
+   "label": "根屈"
+  },
+  {
+   "name": "R_ring_dip_joint",
+   "type": "revolute",
+   "parent": "R_ring_pip_link",
+   "child": "R_ring_dip_link",
+   "xyz": [
+    -0.0014266,
+    0.0,
+    0.036
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 1.7540558982543013,
+   "active": false,
+   "label": "末节"
+  },
+  {
+   "name": "R_ring_tip_joint",
+   "type": "fixed",
+   "parent": "R_ring_dip_link",
+   "child": "R_ring_tip",
+   "xyz": [
+    -0.00131,
+    0.0,
+    0.03841
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "lower": 0.0,
+   "upper": 0.0,
+   "active": false,
+   "label": ""
+  },
+  {
+   "name": "R_pinky_abad_joint",
+   "type": "revolute",
+   "parent": "R_palm",
+   "child": "R_pinky_abad_link",
+   "xyz": [
+    -0.00069782,
+    -0.03005,
+    0.089423
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 0.1850049007113989,
+   "active": true,
+   "label": "侧摆"
+  },
+  {
+   "name": "R_pinky_pip_joint",
+   "type": "revolute",
+   "parent": "R_pinky_abad_link",
+   "child": "R_pinky_pip_link",
+   "xyz": [
+    0.001025,
+    0.0,
+    0.017575
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 1.4835298641951802,
+   "active": true,
+   "label": "根屈"
+  },
+  {
+   "name": "R_pinky_dip_joint",
+   "type": "revolute",
+   "parent": "R_pinky_pip_link",
+   "child": "R_pinky_dip_link",
+   "xyz": [
+    -0.0014266,
+    0.0,
+    0.036
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "lower": 0.0,
+   "upper": 1.7540558982543013,
+   "active": false,
+   "label": "末节"
+  },
+  {
+   "name": "R_pinky_tip_joint",
+   "type": "fixed",
+   "parent": "R_pinky_dip_link",
+   "child": "R_pinky_tip",
+   "xyz": [
+    -0.00131,
+    0.0,
+    0.03841
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "lower": 0.0,
+   "upper": 0.0,
+   "active": false,
+   "label": ""
+  }
+ ],
+ "links": {
+  "base_link": {
+   "mesh": null,
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": null
+  },
+  "R_palm": {
+   "mesh": "r_palm.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_thumb_roll_link": {
+   "mesh": "r_thumb_roll.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_thumb_abad_link": {
+   "mesh": "thumb_abad.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_thumb_mcp_link": {
+   "mesh": "thumb_mcp.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_thumb_pip_link": {
+   "mesh": "thumb_pip.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_thumb_dip_link": {
+   "mesh": "thumb_dip.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_thumb_tip": {
+   "mesh": null,
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": null
+  },
+  "R_index_abad_link": {
+   "mesh": "finger_abad.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_index_pip_link": {
+   "mesh": "finger_pip.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_index_dip_link": {
+   "mesh": "finger_dip.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_index_tip": {
+   "mesh": null,
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": null
+  },
+  "R_middle_abad_link": {
+   "mesh": "finger_abad.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_middle_pip_link": {
+   "mesh": "finger_pip.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_middle_dip_link": {
+   "mesh": "finger_dip.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_middle_tip": {
+   "mesh": null,
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": null
+  },
+  "R_ring_abad_link": {
+   "mesh": "finger_abad.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_ring_pip_link": {
+   "mesh": "finger_pip.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_ring_dip_link": {
+   "mesh": "finger_dip.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_ring_tip": {
+   "mesh": null,
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": null
+  },
+  "R_pinky_abad_link": {
+   "mesh": "finger_abad.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_pinky_pip_link": {
+   "mesh": "finger_pip.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_pinky_dip_link": {
+   "mesh": "finger_dip.STL",
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "R_pinky_tip": {
+   "mesh": null,
+   "xyz": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rpy": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": null
+  }
+ },
+ "tips": {
+  "thumb": "R_thumb_tip",
+  "index": "R_index_tip",
+  "middle": "R_middle_tip",
+  "ring": "R_ring_tip",
+  "pinky": "R_pinky_tip"
+ },
+ "presets": {
+  "open": {
+   "R_thumb_roll_joint": 0.0,
+   "R_thumb_abad_joint": 0.0,
+   "R_thumb_mcp_joint": 0.0,
+   "R_index_abad_joint": 0.0,
+   "R_index_pip_joint": 0.0,
+   "R_middle_pip_joint": 0.0,
+   "R_ring_abad_joint": 0.0,
+   "R_ring_pip_joint": 0.0,
+   "R_pinky_abad_joint": 0.0,
+   "R_pinky_pip_joint": 0.0
+  },
+  "pre_grasp": {
+   "R_thumb_roll_joint": 0.15,
+   "R_thumb_abad_joint": -0.45,
+   "R_thumb_mcp_joint": 0.25,
+   "R_index_abad_joint": -0.05,
+   "R_index_pip_joint": 0.45,
+   "R_middle_pip_joint": 0.45,
+   "R_ring_abad_joint": 0.02,
+   "R_ring_pip_joint": 0.45,
+   "R_pinky_abad_joint": 0.02,
+   "R_pinky_pip_joint": 0.45
+  },
+  "pinch": {
+   "R_thumb_roll_joint": 0.55,
+   "R_thumb_abad_joint": -0.95,
+   "R_thumb_mcp_joint": 0.45,
+   "R_index_abad_joint": -0.1,
+   "R_index_pip_joint": 0.95,
+   "R_middle_pip_joint": 0.55,
+   "R_ring_abad_joint": 0.03,
+   "R_ring_pip_joint": 0.55,
+   "R_pinky_abad_joint": 0.03,
+   "R_pinky_pip_joint": 0.5
+  },
+  "power": {
+   "R_thumb_roll_joint": 0.75,
+   "R_thumb_abad_joint": -1.2,
+   "R_thumb_mcp_joint": 0.7,
+   "R_index_abad_joint": -0.14,
+   "R_index_pip_joint": 1.3,
+   "R_middle_pip_joint": 1.3,
+   "R_ring_abad_joint": 0.14,
+   "R_ring_pip_joint": 1.3,
+   "R_pinky_abad_joint": 0.16,
+   "R_pinky_pip_joint": 1.3
+  },
+  "fist": {
+   "R_thumb_roll_joint": 0.9,
+   "R_thumb_abad_joint": -1.2,
+   "R_thumb_mcp_joint": 0.75,
+   "R_index_abad_joint": -0.14,
+   "R_index_pip_joint": 1.4,
+   "R_middle_pip_joint": 1.42,
+   "R_ring_abad_joint": 0.16,
+   "R_ring_pip_joint": 1.42,
+   "R_pinky_abad_joint": 0.18,
+   "R_pinky_pip_joint": 1.42
+  },
+  "index_thumb_pinch": {
+   "R_thumb_roll_joint": 0.3,
+   "R_thumb_abad_joint": -0.95,
+   "R_thumb_mcp_joint": 0.68,
+   "R_index_abad_joint": -0.08,
+   "R_index_pip_joint": 0.79,
+   "R_middle_pip_joint": 0.02,
+   "R_ring_abad_joint": 0.02,
+   "R_ring_pip_joint": 0.02,
+   "R_pinky_abad_joint": 0.02,
+   "R_pinky_pip_joint": 0.02
+  },
+  "peace": {
+   "R_thumb_roll_joint": 0.7,
+   "R_thumb_abad_joint": -1.5,
+   "R_thumb_mcp_joint": 0.8,
+   "R_index_abad_joint": -0.16,
+   "R_index_pip_joint": 0.0,
+   "R_middle_pip_joint": 0.0,
+   "R_ring_abad_joint": 0.16,
+   "R_ring_pip_joint": 1.42,
+   "R_pinky_abad_joint": 0.18,
+   "R_pinky_pip_joint": 1.42
+  },
+  "peace_tight": {
+   "R_thumb_roll_joint": 0.8,
+   "R_thumb_abad_joint": -1.6,
+   "R_thumb_mcp_joint": 0.84,
+   "R_index_abad_joint": -0.16,
+   "R_index_pip_joint": 0.0,
+   "R_middle_pip_joint": 0.0,
+   "R_ring_abad_joint": 0.16,
+   "R_ring_pip_joint": 1.42,
+   "R_pinky_abad_joint": 0.18,
+   "R_pinky_pip_joint": 1.42
+  },
+  "peace_fit": {
+   "R_thumb_roll_joint": 0.86,
+   "R_thumb_abad_joint": -1.44,
+   "R_thumb_mcp_joint": 0.84,
+   "R_index_abad_joint": -0.16,
+   "R_index_pip_joint": 0.0,
+   "R_middle_pip_joint": 0.0,
+   "R_ring_abad_joint": 0.16,
+   "R_ring_pip_joint": 1.42,
+   "R_pinky_abad_joint": 0.18,
+   "R_pinky_pip_joint": 1.42
+  }
+ }
+}

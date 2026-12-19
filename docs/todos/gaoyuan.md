@@ -11,6 +11,14 @@
 - [ ] 底座 CAD 出图 → PETG 打印第一版 → 桌夹固定（12-17 已出立姿底座 v1：`cad/O10_Stand_Base.step`；待打印/试装）
 - [ ] 在 `dev/gaoyuan` 跑通一次本地 commit + `ruff check . && pytest` + `git push origin dev/gaoyuan`
 
+## 附加（自选）：网页手势台 webgui
+
+- [x] M1：three.js 本地预览 + 滑条/批量输入/预设手势/指尖距离（`webgui/`，12-19）
+- [ ] M2：FastAPI + MuJoCo 桥（网页动作驱动仿真）
+- [ ] M3：手型曲线（画一笔 → 多关节）
+- [ ] M4：接真机（必须过 `SafeOmniHand`，限速/看门狗/急停）
+- [ ] M5：自然语言 → 手势
+
 ## W2（12.22–12.28，参考节奏）：Demo 1 抓取与标定
 
 - [ ] 用 `scripts/calibrate_poses.py` 标定 open/pre_grasp/pinch/power，写进 `config/poses.yaml`

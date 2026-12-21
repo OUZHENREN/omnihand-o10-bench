@@ -1,11 +1,12 @@
 """OmniHand 2025 (O10) 安全封装层。
 
-这一层只做三件事，但每件都必须可靠：
+这一层负责任何真机动作的安全边界，真机流程必须遵守下面的软件安全协议：
 
-1. **限位**：目标角先按左右手各自的机械限位裁剪（``limits.py``），越界一律告警；
-2. **限速**：每次下发的单关节增量不超过「名义关节速度 × 控制周期」（默认 2.0 rad/s，
-   由官方“最小开合时间 0.7s”推算），同时受 ``max_step_rad`` 兜底，避免一步跳到极限位置；
-3. **可控收尾**：``open_pose()`` 平滑张开五指，供每日离场断电前使用。
+1. ``init()`` 后先 ``preflight()``；硬错误 / 过温 / 限位异常不通过不得动作；
+2. 所有下发都经本类，强制机械限位、名义速度上限、单步限幅与电流上限；
+3. 保持姿态用 ``hold()``（``settle()`` 已改为调用它），期间持续检查错误标志 / 温度 / 电流；
+4. 动作结束或异常退出时用 ``safe_finish()`` 做 release + 张开；
+   收尾失败会提示立即按稳压电源 ON/OFF 断电，绝不静默留在带载姿态。
 
 约定：
 - 任何真机动作都必须经由本封装，禁止直接操作底层 ``omnihand`` 对象（``raw`` 仅用于只读探测）。
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import math
 import os
+import sys
 import time
 import warnings
 from collections.abc import Callable, Sequence
@@ -57,6 +59,8 @@ DEFAULT_MAX_TEMPERATURE_RISE_C = 15  # 相对升温上限：本机空载读数 3
 DEFAULT_HOLD_CURRENT_MA = 350        # 与 config/o10_config.yaml grasp.hold_current_ma 保持一致
 STALL_PROGRESS_EPS = 0.02   # 视为"有推进"的最小弧度改善
 STALL_MIN_REMAINING = 0.08  # 残差小于这个值时不判卡住（收尾阶段）
+HARD_ERROR_FLAGS = ("motor_except", "overheat", "over_current", "stalled")
+SAFE_FINISH_SPEED_SCALE = 0.4  # 收尾张开默认减速，避免异常后动作过猛
 
 
 
@@ -369,18 +373,16 @@ class SafeOmniHand:
             )
         return peak
 
-    def preflight(self, strict_comms: bool = False) -> dict[str, object]:
-        """动作前自检：错误标志 / 温度 / 当前角度是否在限位内。
-
-        有任何电机错误标志 → 抛 SafetyError；角度越界 → 发 SafetyWarning。
-        """
+    def check_error_flags(
+        self, *, strict_comms: bool = False, warn_comms: bool = True
+    ) -> list[dict[str, bool]]:
+        """读取电机错误标志；硬错误一律阻断，通讯残留默认只告警。"""
         self._require_initialized()
         flags = self.get_error_flags()
-        hard_keys = ("motor_except", "overheat", "over_current", "stalled")
         hard = [
-            {"joint": index + 1, **{k: v for k, v in item.items() if v and k in hard_keys}}
+            {"joint": index + 1, **{k: v for k, v in item.items() if v and k in HARD_ERROR_FLAGS}}
             for index, item in enumerate(flags)
-            if any(item.get(k) for k in hard_keys)
+            if any(item.get(k) for k in HARD_ERROR_FLAGS)
         ]
         if hard:
             raise SafetyError(f"电机存在硬件错误标志，禁止动作：{hard}")
@@ -393,8 +395,38 @@ class SafeOmniHand:
             message = f"存在通讯异常标志（可能是历史 CAN 抖动残留，建议断电重启清零）：{comms}"
             if strict_comms:
                 raise SafetyError(message)
-            warnings.warn(message, SafetyWarning, stacklevel=2)
+            if warn_comms:
+                warnings.warn(message, SafetyWarning, stacklevel=2)
+        return flags
 
+    def check_health(self, *, current_limit_ma: int | None = None) -> dict[str, object]:
+        """运行时体检：错误标志 / 温度 / 电流；任一超限立即抛 SafetyError。"""
+        self.check_error_flags(warn_comms=False)
+        peak_temperature = self.check_temperature()
+        currents = self.get_currents()
+        limit = self.grasp_max_current_ma if current_limit_ma is None else int(current_limit_ma)
+        if not 0 < limit <= self.grasp_max_current_ma:
+            raise ValueError(
+                f"current_limit_ma 必须在 1–{self.grasp_max_current_ma} 之间，收到 {current_limit_ma!r}"
+            )
+        peak_current = max(currents, default=0)
+        if peak_current >= limit:
+            raise SafetyError(
+                f"运行中电流过高：峰值 {peak_current} mA ≥ 上限 {limit} mA，已停止。电流={currents}"
+            )
+        return {
+            "peak_temperature_c": peak_temperature,
+            "currents": currents,
+            "peak_current_ma": peak_current,
+        }
+
+    def preflight(self, strict_comms: bool = False) -> dict[str, object]:
+        """动作前自检：错误标志 / 温度 / 当前角度是否在限位内。
+
+        有任何电机硬错误标志或过温 → 抛 SafetyError；角度越界或通讯残留 → 发 SafetyWarning。
+        """
+        self._require_initialized()
+        self.check_error_flags(strict_comms=strict_comms)
         peak = self.check_temperature()
         angles = self.get_active_angles()
         out_of_range = [
@@ -443,15 +475,40 @@ class SafeOmniHand:
             raise SafetyError(f"编码值换算失败：期望 {self.NUM_ACTIVE_JOINTS} 个角度，得到 {len(angles)}")
         return angles
 
-    def settle(self, seconds: float) -> list[float]:
-        """保持当前姿态若干秒（10 Hz 重复下发，避免通信沉默超时）。"""
+    def hold(self, seconds: float, *, current_limit_ma: int | None = None) -> dict[str, object]:
+        """保持当前姿态并持续做运行中体检（10 Hz 下发 + 错误标志/温度/电流检查）。
+
+        任一硬错误、过温或电流达到上限都会立刻抛 ``SafetyError``，由调用方/收尾逻辑
+        停止动作。返回 ``angles / samples / currents / peak_current_ma / peak_temperature_c``。
+        """
         self._require_initialized()
-        deadline = time.monotonic() + float(seconds)
+        seconds = float(seconds)
+        if not math.isfinite(seconds) or seconds < 0:
+            raise ValueError(f"seconds 必须为非负有限数，收到 {seconds!r}")
         angles = self.get_active_angles()
+        deadline = time.monotonic() + seconds
+        samples: list[list[int]] = []
+        peak_current = 0
+        peak_temperature = 0
         while time.monotonic() < deadline:
             self._hand.set_all_active_joint_angles(list(angles))
-            self._sleep(0.1)
-        return angles
+            remaining = deadline - time.monotonic()
+            self._sleep(min(0.1, max(0.0, remaining)))
+            health = self.check_health(current_limit_ma=current_limit_ma)
+            samples.append(list(health["currents"]))
+            peak_current = max(peak_current, int(health["peak_current_ma"]))
+            peak_temperature = max(peak_temperature, int(health["peak_temperature_c"]))
+        return {
+            "angles": angles,
+            "samples": samples,
+            "currents": samples[-1] if samples else self.get_currents(),
+            "peak_current_ma": peak_current,
+            "peak_temperature_c": peak_temperature,
+        }
+
+    def settle(self, seconds: float) -> list[float]:
+        """保持当前姿态若干秒（兼容接口；内部走带体检的 ``hold()``）。"""
+        return list(self.hold(seconds)["angles"])
 
     def release(self) -> list[float]:
         """退出混控/回到纯位置控制：把当前角度重新作为位置指令下发一次。
@@ -911,12 +968,11 @@ class SafeOmniHand:
         self._sleep(max(0.15, interval * 2))
         final = self.get_active_angles()
         error = max((abs(f - t) for f, t in zip(final, target, strict=True)), default=0.0)
-        if error > max(0.10, 2 * self.max_step_rad):
-            warnings.warn(
-                f"move_to(stream) 末端误差偏大：{error:.3f} rad，可能被阻挡或负载过重。"
-                f"读回 {[round(x, 3) for x in final]}",
-                SafetyWarning,
-                stacklevel=2,
+        limit = max(0.10, 2 * self.max_step_rad)
+        if error > limit:
+            raise SafetyError(
+                f"move_to(stream) 未到位：末端误差 {error:.3f} rad > {limit:.3f} rad，"
+                f"可能被阻挡或负载过重；读回 {[round(x, 3) for x in final]}。已停止，请检查手周围。"
             )
         return last_command
 
@@ -1020,3 +1076,25 @@ class SafeOmniHand:
             stacklevel=2,
         )
         return self.open_pose(**kwargs)
+
+
+def safe_finish(
+    hand: SafeOmniHand,
+    *,
+    speed_scale: float | None = SAFE_FINISH_SPEED_SCALE,
+) -> None:
+    """安全收尾：退出混控并把手指张开；失败时明确提示立即断电。
+
+    收尾本身不能保证成功（通信掉线时无法远程让手松开），因此失败时必须让人工
+    按稳压电源 ON/OFF 断电，而不是静默结束或反复重试。
+    """
+    try:
+        hand.release()
+        hand.open_pose(speed_scale=speed_scale)
+    except Exception as exc:
+        print(
+            f"⚠️ 安全收尾失败（{exc}）！请立即按稳压电源 ON/OFF 断电，"
+            "再检查接线与卡阻，不要等软件重试。",
+            file=sys.stderr,
+        )
+        raise

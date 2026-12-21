@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from core_sdk import SafeOmniHand  # noqa: E402
+from core_sdk import SafeOmniHand, SafetyError, safe_finish  # noqa: E402
 
 
 def main() -> int:
@@ -39,9 +39,23 @@ def main() -> int:
     print("All Joint Angles (16, rad):", [round(x, 4) for x in hand.get_all_angles()])
 
     if args.open_pose:
+        try:
+            pre = hand.preflight()
+        except SafetyError as exc:
+            print(f"❌ 动作前安全预检失败：{exc}", file=sys.stderr)
+            print("   已拒绝运动测试；请立即断电检查。", file=sys.stderr)
+            return 1
+        print(f"[preflight] 温度峰值 {pre['peak_temperature_c']}℃  电流 {pre['currents']}")
         answer = input("⚠️ 确认电源限流已设为 1.50A 且底座已固定？输入 yes 继续: ")
         if answer.strip().lower() == "yes":
-            hand.open_pose()
+            try:
+                safe_finish(hand)
+            except KeyboardInterrupt:
+                print("\n已中断；手可能停在半途，请立即断电。", file=sys.stderr)
+                return 130
+            except SafetyError as exc:
+                print(f"❌ 张开失败：{exc}", file=sys.stderr)
+                return 1
             print("✅ 已平滑张开五指")
         else:
             print("已取消运动测试。")

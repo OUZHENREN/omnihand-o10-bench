@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from core_sdk import SafeOmniHand, SafetyError, SafetyWarning
+from core_sdk import SafeOmniHand, SafetyError, SafetyWarning, safe_finish
 from core_sdk.limits import RIGHT_JOINTS
 
 FLEXED = [0.30, -0.50, 0.20, -0.10, 0.50, 0.50, 0.10, 0.50, 0.10, 0.50]
@@ -425,3 +425,96 @@ def test_stream_backoff_preserves_contact_diagnostics(make_hand):
     assert guard.last_move_info["backed_off_rad"] == pytest.approx(0.05)
     assert guard.last_move_info["currents"] == [450] * 10
     assert "angle_error" in guard.last_move_info
+
+
+def test_hold_returns_samples_and_keeps_angles(make_hand, monkeypatch):
+    from types import SimpleNamespace
+
+    import core_sdk.safety_guard as sg
+
+    clock = {"t": 0.0}
+
+    def fake_monotonic():
+        clock["t"] += 0.05
+        return clock["t"]
+
+    monkeypatch.setattr(sg, "time", SimpleNamespace(monotonic=fake_monotonic))
+    hand, fake = make_hand(angles=[0.1] * 10)
+    fake.currents = [120] * 10
+
+    info = hand.hold(0.3)
+
+    assert info["angles"] == [0.1] * 10
+    assert info["peak_current_ma"] == 120
+    assert info["samples"]
+    assert fake.commands
+
+
+def test_hold_aborts_on_overheat(make_hand):
+    hand, fake = make_hand(angles=[0.0] * 10, max_temperature_c=60)
+    fake.temperatures = [30] * 9 + [80]
+
+    with pytest.raises(SafetyError, match="过热"):
+        hand.hold(1.0)
+
+
+def test_hold_aborts_on_overcurrent(make_hand):
+    hand, fake = make_hand(angles=[0.0] * 10, grasp_max_current_ma=600)
+    fake.currents = [400] * 10
+
+    with pytest.raises(SafetyError, match="电流过高"):
+        hand.hold(1.0, current_limit_ma=300)
+
+
+def test_hold_aborts_on_hard_error(make_hand):
+    hand, fake = make_hand(angles=[0.0] * 10)
+    fake.error_reports[0].motor_except = True
+
+    with pytest.raises(SafetyError, match="硬件错误标志"):
+        hand.hold(1.0)
+
+
+def test_settle_uses_monitored_hold(make_hand):
+    hand, fake = make_hand(angles=[0.0] * 10, max_temperature_c=60)
+    fake.temperatures = [30] * 9 + [80]
+
+    with pytest.raises(SafetyError, match="过热"):
+        hand.settle(1.0)
+
+
+def test_safe_finish_opens_hand(make_hand):
+    hand, fake = make_hand(angles=list(FLEXED))
+
+    safe_finish(hand)
+
+    assert fake.angles == pytest.approx([0.0] * 10, abs=1e-9)
+
+
+def test_safe_finish_prints_power_off_hint_on_failure(make_hand, monkeypatch, capsys):
+    hand, _fake = make_hand(angles=list(FLEXED))
+
+    def boom(**_kwargs):
+        raise SafetyError("comm lost")
+
+    monkeypatch.setattr(hand, "open_pose", boom)
+    with pytest.raises(SafetyError, match="comm lost"):
+        safe_finish(hand)
+
+    captured = capsys.readouterr()
+    assert "立即按稳压电源 ON/OFF 断电" in captured.err
+
+
+def test_stream_aborts_when_move_does_not_reach_target(make_hand):
+    from conftest import FakeHand
+
+    class StuckHand(FakeHand):
+        def set_all_active_joint_angles(self, angles):
+            self.commands.append(list(angles))
+
+    stuck = StuckHand(angles=[0.0] * 10)
+    guard = SafeOmniHand(hand=stuck, sleep=lambda _s: None, control_hz=100.0, trajectory_mode="stream")
+    guard.init()
+    target = [0.0, 0.0, 0.3, 0.0, 0.5, 0.5, 0.0, 0.5, 0.0, 0.5]
+
+    with pytest.raises(SafetyError, match="未到位"):
+        guard.move_to(target, speed_scale=1.0)

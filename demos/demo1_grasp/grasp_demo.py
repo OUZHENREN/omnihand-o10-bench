@@ -26,7 +26,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from core_sdk import SafeOmniHand, SafetyError  # noqa: E402
+from core_sdk import SafeOmniHand, SafetyError, safe_finish  # noqa: E402
 from demos.demo1_grasp.poses import (  # noqa: E402
     available_poses,
     get_pose,
@@ -132,7 +132,12 @@ def main() -> int:
         return 1
 
     print("\n⚠️ 即将运动：确认限流 1.50 A、底座固定、手部无人。")
-    pre = hand.preflight()
+    try:
+        pre = hand.preflight()
+    except SafetyError as exc:
+        print(f"❌ 动作前安全预检失败：{exc}", file=sys.stderr)
+        print("   已拒绝动作；请立即断电检查。", file=sys.stderr)
+        return 1
     print(f"[preflight] 温度峰值 {pre['peak_temperature_c']}℃  电流 {pre['currents']}")
     info: dict[str, object] = {}
     peak = 0
@@ -176,13 +181,13 @@ def main() -> int:
             peaks = info.get("currents_after") or []
             peak = max(peaks, default=0)
 
+        print(f"[接触判定] contacted={info.get('contacted')} reason={info.get('reason')}")
         print(f"→ 保持 {args.hold}s（目标电流上限 {hold_current_used} mA）")
-        deadline = time.monotonic() + args.hold
-        max_peak = peak
-        while time.monotonic() < deadline:
-            max_peak = max(max_peak, max(hand.get_currents(), default=0))
-            time.sleep(0.1)
-        peak = max_peak
+        if args.hold > 0:
+            hold_info = hand.hold(args.hold)
+            peak = max(peak, int(hold_info["peak_current_ma"]))
+        else:
+            peak = max(peak, max(hand.get_currents(), default=0))
         grasp_angles = hand.get_active_angles()
         result, notes = args.result, str(info.get("reason", ""))
 
@@ -198,8 +203,7 @@ def main() -> int:
                 grasp_angles = hand.get_active_angles()
             except Exception:  # noqa: BLE001
                 grasp_angles = []
-        hand.release()
-        hand.open_pose(speed_scale=args.speed_scale)
+        safe_finish(hand)
 
     if args.record:
         path = write_record(

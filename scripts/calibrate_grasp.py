@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
-import time
 from datetime import datetime
 from pathlib import Path
 
@@ -24,7 +23,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from core_sdk import SafeOmniHand  # noqa: E402
+from core_sdk import SafeOmniHand, SafetyError, safe_finish  # noqa: E402
 from demos.demo1_grasp.poses import get_pose, suggest_pose  # noqa: E402
 
 RESULTS_DIR = Path(__file__).resolve().parents[1] / "demos" / "demo1_grasp" / "results"
@@ -82,13 +81,19 @@ def main() -> int:
         print("❌ 初始化失败：检查 24V 供电、can0、接线", file=sys.stderr)
         return 1
 
-    pre = hand.preflight()
+    try:
+        pre = hand.preflight()
+    except SafetyError as exc:
+        print(f"❌ 动作前安全预检失败：{exc}", file=sys.stderr)
+        print("   已拒绝标定运动；请立即断电检查。", file=sys.stderr)
+        return 1
     print(f"[preflight] 温度峰值 {pre['peak_temperature_c']}℃  电流 {pre['currents']}")
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"grasp_calib_{datetime.now():%Y%m%d_%H%M%S}.csv"
     rows: list[dict[str, object]] = []
+    exit_code = 0
 
     try:
         for current in currents:
@@ -100,11 +105,8 @@ def main() -> int:
                 speed_scale=args.speed_scale,
                 squeeze_extra_rad=args.squeeze_extra,
             )
-            samples: list[list[int]] = []
-            deadline = time.monotonic() + max(0.0, args.hold)
-            while time.monotonic() < deadline:
-                samples.append(hand.get_currents())
-                time.sleep(0.1)
+            hold_info = hand.hold(args.hold)
+            samples = hold_info["samples"]
             angles = hand.get_active_angles()
             # 先张开五指再询问人工判定，避免持续夹持等待输入导致发热
             hand.open_pose(speed_scale=args.speed_scale)
@@ -137,9 +139,12 @@ def main() -> int:
             print(f"  {current:>4} mA → 峰值 {peak_ma:>4} mA，接触={info.get('contacted')}")
     except KeyboardInterrupt:
         print("\n已中断，正在张开五指 ...", file=sys.stderr)
+        exit_code = 130
+    except SafetyError as exc:
+        print(f"\n❌ 安全层中止：{exc}\n正在张开五指 ...", file=sys.stderr)
+        exit_code = 1
     finally:
-        hand.release()
-        hand.open_pose(speed_scale=args.speed_scale)
+        safe_finish(hand)
 
     if rows:
         with path.open("w", newline="", encoding="utf-8") as f:
@@ -147,7 +152,7 @@ def main() -> int:
             writer.writeheader()
             writer.writerows(rows)
         print(f"✅ 已写入 {path}")
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":

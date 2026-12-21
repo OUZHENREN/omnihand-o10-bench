@@ -18,14 +18,13 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
-import time
 from datetime import datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from core_sdk import SafeOmniHand  # noqa: E402
+from core_sdk import SafeOmniHand, SafetyError, safe_finish  # noqa: E402
 from demos.demo1_grasp.grasp_demo import CSV_HEADER  # noqa: E402
 from demos.demo1_grasp.poses import available_poses, get_pose, validate_pose  # noqa: E402
 
@@ -103,19 +102,22 @@ def main() -> int:
         return 1
 
     print("\n⚠️ 即将运动：确认限流 1.50 A、底座固定、手部无人。")
-    pre = hand.preflight()
+    try:
+        pre = hand.preflight()
+    except SafetyError as exc:
+        print(f"❌ 动作前安全预检失败：{exc}", file=sys.stderr)
+        print("   已拒绝动作；请立即断电检查。", file=sys.stderr)
+        return 1
     print(f"[preflight] 温度峰值 {pre['peak_temperature_c']}℃  电流 {pre['currents']}")
     rows = []
+    exit_code = 0
     try:
         for depth, pose in plan:
             hand.move_to(get_pose("open"), speed_scale=args.speed_scale)
             hand.move_to(get_pose("pre_grasp"), speed_scale=args.speed_scale)
             hand.move_to(pose, speed_scale=args.speed_scale)
-            deadline = time.monotonic() + max(0.0, args.hold)
-            peak = 0
-            while time.monotonic() < deadline:
-                peak = max(peak, max(hand.get_currents(), default=0))
-                time.sleep(0.1)
+            hold_info = hand.hold(max(0.0, args.hold))
+            peak = int(hold_info["peak_current_ma"])
             grasp_angles = hand.get_active_angles()
             # 先张开五指再等待人工判定，避免长时间夹持等输入导致发热
             hand.open_pose(speed_scale=args.speed_scale)
@@ -143,9 +145,12 @@ def main() -> int:
             )
     except KeyboardInterrupt:
         print("\n已中断，正在张开五指 ...", file=sys.stderr)
+        exit_code = 130
+    except SafetyError as exc:
+        print(f"\n❌ 安全层中止：{exc}\n正在张开五指 ...", file=sys.stderr)
+        exit_code = 1
     finally:
-        hand.release()
-        hand.open_pose(speed_scale=args.speed_scale)
+        safe_finish(hand)
 
     if args.record and rows:
         RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -156,8 +161,8 @@ def main() -> int:
             writer.writerows(rows)
         print(f"[record] 已写入 {path}")
 
-    print("✅ 扫描结束，已回到张开位。")
-    return 0
+    print("✅ 扫描结束，已回到张开位。" if exit_code == 0 else "⚠️ 扫描未正常完成。")
+    return exit_code
 
 
 if __name__ == "__main__":

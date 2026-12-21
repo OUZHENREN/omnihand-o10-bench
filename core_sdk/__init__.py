@@ -18,7 +18,7 @@ from .limits import (
     joints_for,
     normalize_side,
 )
-from .safety_guard import SafeOmniHand, SafetyError, SafetyWarning
+from .safety_guard import SafeOmniHand, SafetyError, SafetyWarning, safe_finish
 
 __all__ = [
     "JOINTS_BY_SIDE",
@@ -35,6 +35,7 @@ __all__ = [
     "probe_tactile",
     "probe_tactile_data",
     "reported_hand_type",
+    "safe_finish",
     "tactile_data_verdict",
     "tactile_verdict",
     "hand_type_verdict",

@@ -26,7 +26,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from core_sdk import SafeOmniHand  # noqa: E402
+from core_sdk import SafeOmniHand, SafetyError, safe_finish  # noqa: E402
 from core_sdk.limits import clamp_to_limits, joints_for  # noqa: E402
 from demos.demo1_grasp.poses import POSE_OVERRIDE_PATH, available_poses  # noqa: E402
 
@@ -113,11 +113,29 @@ def main() -> int:
         if not args.yes:
             print(f"即将移动到姿态 {args.goto}，速度 {args.speed_scale}。确认手部无人、无障碍后重跑并加 --yes")
             return 2
-        pre = hand.preflight()
+        try:
+            pre = hand.preflight()
+        except SafetyError as exc:
+            print(f"❌ 动作前安全预检失败：{exc}", file=sys.stderr)
+            print("   已拒绝运动；请立即断电检查。", file=sys.stderr)
+            return 1
         print(f"[preflight] 温度峰值 {pre['peak_temperature_c']}℃  电流 {pre['currents']}")
-        hand.move_to(target, speed_scale=args.speed_scale)
+        try:
+            hand.move_to(target, speed_scale=args.speed_scale)
+        except KeyboardInterrupt:
+            print("\n已中断，正在张开五指 ...", file=sys.stderr)
+            safe_finish(hand)
+            return 130
+        except SafetyError as exc:
+            print(f"\n❌ 安全层中止：{exc}\n正在张开五指 ...", file=sys.stderr)
+            safe_finish(hand)
+            return 1
+        except BaseException:
+            safe_finish(hand)
+            raise
         print(f"已移动到 {args.goto}")
         print_pose(hand.get_active_angles(), side=hand.side)
+        print("⚠️ 手保持在目标姿态；检查完毕请运行 python3 scripts/open_pose.py --yes，或直接断电。")
         return 0
 
     if args.capture:

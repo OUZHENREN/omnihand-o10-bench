@@ -100,6 +100,9 @@ class SafeOmniHand:
         max_temperature_rise_c: int = DEFAULT_MAX_TEMPERATURE_RISE_C,
         hold_current_ma: int | None = None,
         feedback_every_n: int = 5,
+        frame_recv_timeout_ms: int = 0,
+        read_retries: int = 3,
+        read_retry_delay_s: float = 0.02,
         solver: object | None = None,
         hand: object | None = None,
         sleep: Callable[[float], None] | None = None,
@@ -165,6 +168,12 @@ class SafeOmniHand:
                     f"{name} 必须在 0–{self.grasp_max_current_ma} 之间（不得大于 grasp_max_current_ma），收到 {value!r}"
                 )
         self.feedback_every_n = max(1, int(feedback_every_n))
+        # 通讯健壮性：只影响"读回等待时长"与"读回重试"，不放松任何运动安全限值。
+        # 本机经 usbipd 转发，偶发 >50ms 抖动会让 SDK 单帧读超时返回空，
+        # 旧实现会直接判异常中止；这里放宽接收超时并做有限重试（仍 fail-closed）。
+        self.frame_recv_timeout_ms = int(frame_recv_timeout_ms)
+        self.read_retries = max(1, int(read_retries))
+        self.read_retry_delay_s = max(0.0, float(read_retry_delay_s))
         # 可注入假 solver：单元测试/CI 不需要安装官方 SDK
         self._solver_obj: object | None = solver
         # 最近一次动作的附加信息（是否因接触提前停止等）
@@ -217,6 +226,7 @@ class SafeOmniHand:
             cfg = yaml.safe_load(f) or {}
         safety = cfg.get("safety", {}) or {}
         grasp = cfg.get("grasp", {}) or {}
+        comm = cfg.get("comm", {}) or {}
         return cls(
             hand_type=cfg.get("hand_type", "RIGHT"),
             hand_device_id=cfg.get("hand_device_id", 1),
@@ -247,6 +257,9 @@ class SafeOmniHand:
             ),
             hold_current_ma=grasp.get("hold_current_ma", DEFAULT_HOLD_CURRENT_MA),
             feedback_every_n=grasp.get("feedback_every_n", 5),
+            frame_recv_timeout_ms=comm.get("frame_recv_timeout_ms", 0),
+            read_retries=comm.get("read_retries", 3),
+            read_retry_delay_s=comm.get("read_retry_delay_s", 0.02),
         )
 
     # -------------------------------------------------------------- 只读接口
@@ -261,6 +274,17 @@ class SafeOmniHand:
 
     def init(self) -> bool:
         self._initialized = bool(self._hand.init())
+        if self._initialized and self.frame_recv_timeout_ms > 0:
+            setter = getattr(self._hand, "set_frame_recv_timeout", None)
+            if callable(setter):
+                try:
+                    setter(self.frame_recv_timeout_ms)
+                except Exception as exc:  # noqa: BLE001 - 设置失败不应阻止上机，降级告警
+                    warnings.warn(
+                        f"设置单帧接收超时失败（{exc}），沿用 SDK 默认值。",
+                        SafetyWarning,
+                        stacklevel=2,
+                    )
         return self._initialized
 
     def get_vendor_info(self):
@@ -270,8 +294,8 @@ class SafeOmniHand:
         return self._hand.get_device_info()
 
     def get_active_angles(self) -> list[float]:
-        angles = [float(v) for v in self._hand.get_all_active_joint_angles()]
-        return angles
+        values = self._read_list(self._hand.get_all_active_joint_angles, "主动关节角")
+        return [float(v) for v in values]
 
     def get_all_angles(self) -> list[float]:
         return [float(v) for v in self._hand.get_all_joint_angles()]
@@ -315,31 +339,44 @@ class SafeOmniHand:
             )
         return clamped
 
+    def _read_list(
+        self, reader: Callable[[], Sequence[object]], what: str
+    ) -> list[object]:
+        """读回一组 10 项数据：瞬时超时（返回空/不全）时有限重试，仍不全才 fail-closed。
+
+        只读操作，重试不改变任何运动安全限值；目的是抵御 usbipd/CAN 偶发 >50ms 抖动，
+        避免一次瞬时超时就把整个动作判死。
+        """
+        last_len = 0
+        for attempt in range(self.read_retries):
+            values = reader() or []
+            last_len = len(values)
+            if last_len == self.NUM_ACTIVE_JOINTS:
+                return list(values)
+            if attempt + 1 < self.read_retries and self.read_retry_delay_s > 0:
+                self._sleep(self.read_retry_delay_s)
+        raise SafetyError(
+            f"{what}读回数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {last_len}"
+            f"（已重试 {self.read_retries} 次，疑似通讯超时）"
+        )
+
     # ------------------------------------------------------------ 电流/力控
     def get_currents(self) -> list[int]:
         """读回 10 个电机的电流报告（单位 mA）。"""
         self._require_initialized()
-        values = self._hand.get_all_current_reports()
-        currents = [int(v) for v in values] if values else []
-        if len(currents) != self.NUM_ACTIVE_JOINTS:
-            raise SafetyError(
-                f"电流读回数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(currents)}。"
-            )
-        return currents
+        values = self._read_list(self._hand.get_all_current_reports, "电流")
+        return [int(v) for v in values]
 
     def get_temperatures(self) -> list[int]:
         """读回 10 个电机温度（℃）。"""
         self._require_initialized()
-        values = self._hand.get_all_temperature_reports()
-        temps = [int(v) for v in values] if values else []
-        if len(temps) != self.NUM_ACTIVE_JOINTS:
-            raise SafetyError(f"温度读回数量异常：期望 {self.NUM_ACTIVE_JOINTS}，实际 {len(temps)}")
-        return temps
+        values = self._read_list(self._hand.get_all_temperature_reports, "温度")
+        return [int(v) for v in values]
 
     def get_error_flags(self) -> list[dict[str, bool]]:
         """读回 10 个电机的错误标志（通讯异常/堵转/过流/过温等）。"""
         self._require_initialized()
-        reports = self._hand.get_all_error_reports() or []
+        reports = self._read_list(self._hand.get_all_error_reports, "错误标志")
         flags: list[dict[str, bool]] = []
         for report in reports:
             flags.append(

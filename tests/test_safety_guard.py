@@ -518,3 +518,50 @@ def test_stream_aborts_when_move_does_not_reach_target(make_hand):
 
     with pytest.raises(SafetyError, match="未到位"):
         guard.move_to(target, speed_scale=1.0)
+
+
+def test_temperature_read_retries_transient_empty(make_hand):
+    """usbipd 偶发超时返回空列表时，有限重试后应成功，而不是立刻中止。"""
+    hand, fake = make_hand()
+    calls = {"n": 0}
+    real = fake.get_all_temperature_reports
+
+    def flaky():
+        calls["n"] += 1
+        return [] if calls["n"] == 1 else real()
+
+    fake.get_all_temperature_reports = flaky
+    assert hand.get_temperatures() == [30] * 10
+    assert calls["n"] == 2
+
+
+def test_current_read_retries_transient_empty(make_hand):
+    hand, fake = make_hand()
+    calls = {"n": 0}
+    real = fake.get_all_current_reports
+
+    def flaky():
+        calls["n"] += 1
+        return [] if calls["n"] <= 2 else real()
+
+    fake.get_all_current_reports = flaky
+    assert len(hand.get_currents()) == 10
+    assert calls["n"] == 3
+
+
+def test_temperature_read_fails_closed_after_retries(make_hand):
+    """持续读不到 10 项时仍要 fail-closed（安全优先）。"""
+    hand, fake = make_hand()
+    fake.get_all_temperature_reports = lambda: []
+    with pytest.raises(SafetyError, match="温度读回数量异常"):
+        hand.get_temperatures()
+
+
+def test_frame_recv_timeout_applied_on_init(make_hand):
+    """配置了 frame_recv_timeout_ms 时，init() 应调用 SDK 的 set_frame_recv_timeout。"""
+    hand, fake = make_hand(init=False)
+    seen = {}
+    fake.set_frame_recv_timeout = lambda ms: seen.setdefault("ms", ms)
+    hand.frame_recv_timeout_ms = 150
+    assert hand.init() is True
+    assert seen["ms"] == 150

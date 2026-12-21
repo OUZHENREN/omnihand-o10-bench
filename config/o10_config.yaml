@@ -39,3 +39,12 @@ grasp:
   contact_angle_error_rad: 0.12  # 主判据：指令已走但实际角度差 ≥0.12 rad = 被挡住
   hold_current_ma: 350     # 默认夹持电流（2026-12-16 实测：200 对厚软物体一碰就停，看不到动作）
   feedback_every_n: 5      # 流送轨迹时每 N 个周期读一次电流（50Hz 下 = 10Hz 反馈）
+
+# 通讯健壮性（只影响"读回等待/重试"，不放松任何运动安全限值）
+comm:
+  # SDK 单帧接收超时（ms）。官方直连 demo 用 10–30ms 测可靠性；本机经 usbipd 转发，
+  # 偶发 >50ms 抖动会导致读回超时返回空 → 旧实现直接判异常中止。放宽到 150ms。
+  frame_recv_timeout_ms: 150
+  # 只读回读（温度/电流/错误标志/角度）遇到瞬时超时的有限重试次数；仍不全则 fail-closed 中止。
+  read_retries: 3
+  read_retry_delay_s: 0.02

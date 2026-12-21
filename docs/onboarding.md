@@ -181,6 +181,19 @@ VS Code 里按 `` Ctrl+` `` 打开终端，它默认就在 Ubuntu 里、当前�
 | `Ctrl+Shift+V` | 预览当前 md 文件 |
 | `Ctrl+Shift+F` | 全局搜索 |
 
+### 3.5 一键任务（VS Code 任务面板）
+
+仓库自带 `.vscode/tasks.json`。按 `Ctrl+Shift+B` 或「终端 → 运行任务…」即可点：
+
+| 任务 | 作用 |
+| :--- | :--- |
+| 🚀 真机一键上机（自动挂驱动 + 只读冒烟） | **插好真机点它**：自动 `usbipd attach` → 加载 `peak_usb/gs_usb` → 配置 `can0`（1M/5M FD）→ 只读自检。`Ctrl+Shift+B` 默认就是这个 |
+| 🔧 一次性免密初始化（只跑一次） | 跑一次 `setup_permissions.sh`，之后一键任务不再弹 sudo 密码 |
+| ⑤ 挂载并拉起 CAN（自动 attach + 驱动） | 只做 attach + 驱动 + `can0` 配置 |
+| ㉑ / ㉒ 真机冒烟 | 只读 / 低速张开；缺 `can0` 会自动补齐 |
+
+> 第一次先点一次「🔧 一次性免密初始化」（输入一次 sudo 密码）。之后插拔真机直接点 🚀 即可。
+
 ---
 
 ## 4. DSH：AI 结对开发
@@ -319,7 +332,11 @@ git push origin dev/gaoyuan
 ./scripts/bringup_can.sh
 ```
 
-等价于把 `can0` 设成 1 Mbps / 5 Mbps、采样点 80% / 75%、`fd on`。
+这条命令现在是**全自动**的：先按需 `usbipd attach` 把适配器挂进 WSL，再 `modprobe peak_usb/gs_usb`，
+最后把 `can0` 设成 1 Mbps / 5 Mbps、采样点 80% / 75%、`fd on`。
+所以插好真机后，直接跑 `./scripts/smoke_real.sh` 也会自动补上这一步，不用先手动 attach。
+
+> 若已跑过 `sudo ./scripts/setup_permissions.sh`，配置这步免密；一键任务里不会弹密码。
 
 检查：
 

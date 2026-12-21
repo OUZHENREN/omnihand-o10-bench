@@ -81,7 +81,7 @@ if ip link show can0 >/dev/null 2>&1; then
     state=$(ip -details link show can0 2>/dev/null | grep -o "state [A-Z]*" | head -1)
     ok "can0 存在（${state:-state UNKNOWN}）"
 else
-    warn "can0 不存在：插上 CAN-FD 适配器后运行 ./scripts/bringup_can.sh"
+    warn "can0 不存在：插上 CAN-FD 适配器后运行 ./scripts/bringup_can.sh（会自动 usbipd attach）"
 fi
 
 section "代码与测试"

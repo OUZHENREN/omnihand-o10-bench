@@ -41,10 +41,11 @@
 # 1. 一键初始化：系统依赖 + .venv + PyTorch + 本包依赖 + 官方 SDK + Git 钩子
 #    （官方 URDF / MJCF / STL 已随仓库放在 assets/，无需再拉）
 ./scripts/bootstrap.sh --role all
-sudo ./scripts/setup_permissions.sh   # 一次性免密，之后 CAN/真机不再要 sudo
+sudo ./scripts/setup_permissions.sh   # 一次性免密（setcap/udev + CAN 免密 helper），之后 CAN/真机不再要 sudo
 source .venv/bin/activate
 
 # 2. 拉起 SocketCAN 接口（1 Mbps 仲裁域 / 5 Mbps 数据域，采样点 80%/75%）
+#    会自动 usbipd attach + 加载 peak_usb/gs_usb 驱动；插好真机后可直接 ./scripts/smoke_real.sh
 ./scripts/bringup_can.sh
 
 # 3. 只读自检：机型、左右手、关节限位、触觉传感器配置（不驱动电机）

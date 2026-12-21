@@ -75,8 +75,12 @@ def parse_args() -> argparse.Namespace:
                         help="挤压时在姿态基础上再压的弧度（默认 0.15）")
     parser.add_argument("--position-only", action="store_true",
                         help="不用力位混合，只按位置闭合（旧行为，用于对照）")
-    parser.add_argument("--result", default="ok", choices=["ok", "slip", "crush", "fail"],
-                        help="人工判定结果，写进 CSV")
+    parser.add_argument(
+        "--result",
+        default=None,
+        choices=["ok", "slip", "crush", "fail"],
+        help="人工判定结果，写进 CSV；不填则动作结束后交互询问（推荐），非交互终端按 unknown 记录",
+    )
     parser.add_argument("--speed-scale", type=float, default=None, help="速度放缩，默认取配置")
     parser.add_argument("--operator", default="", help="记录用：操作人")
     parser.add_argument("--record", action="store_true", help="写入 results/ 下的 CSV")
@@ -104,6 +108,29 @@ def write_record(row: dict) -> Path:
             writer.writeheader()
         writer.writerow(row)
     return path
+
+
+RESULT_CHOICES = {
+    "o": "ok",
+    "ok": "ok",
+    "s": "slip",
+    "slip": "slip",
+    "c": "crush",
+    "crush": "crush",
+    "f": "fail",
+    "fail": "fail",
+}
+
+
+def ask_result() -> str:
+    """动作结束后询问本次判定（张开后再问，避免长时间夹持等输入导致发热）。"""
+    while True:
+        answer = input("本次结果? [o]ok / [s]lip / [c]rush / [f]ail（回车=ok）: ").strip().lower()
+        if answer == "":
+            return "ok"
+        if answer in RESULT_CHOICES:
+            return RESULT_CHOICES[answer]
+        print("  请输入 o / s / c / f 之一")
 
 
 def main() -> int:
@@ -142,6 +169,8 @@ def main() -> int:
     info: dict[str, object] = {}
     peak = 0
     grasp_angles: list[float] = []
+    notes = ""
+    result: str | None = args.result
     hold_current_used = (
         args.squeeze_current
         if args.squeeze_current is not None
@@ -189,7 +218,7 @@ def main() -> int:
         else:
             peak = max(peak, max(hand.get_currents(), default=0))
         grasp_angles = hand.get_active_angles()
-        result, notes = args.result, str(info.get("reason", ""))
+        notes = str(info.get("reason", ""))
 
     except KeyboardInterrupt:
         result, notes = "aborted", "operator interrupt"
@@ -204,6 +233,19 @@ def main() -> int:
             except Exception:  # noqa: BLE001
                 grasp_angles = []
         safe_finish(hand)
+
+    # 结果判定：显式 --result 优先；要记录且未指定时，动作结束（已张开）后交互询问。
+    if result is None:
+        if not args.record:
+            result = "ok"  # 不记录时保持旧行为，仅用于退出码
+        elif sys.stdin.isatty():
+            result = ask_result()
+        else:
+            print(
+                "⚠️ 未提供 --result 且当前非交互终端，按 unknown 记录（不计为成功）。",
+                file=sys.stderr,
+            )
+            result = "unknown"
 
     if args.record:
         path = write_record(

@@ -15,6 +15,7 @@
 | 11 | `/mnt/h` 掉挂载（同步 Obsidian 失败） | 云盘客户端重连导致 drvfs 失效 | `sudo umount /mnt/h && sudo mount -t drvfs H: /mnt/h`，或直接跑 `./scripts/sync_obsidian.sh`（有 Windows 兜底） |
 | 12 | 命令总要输 sudo 密码 | 没做一次性授权 | `sudo ./scripts/setup_permissions.sh`（venv 的 python 是软链，需对真实解释器 setcap） |
 | 13 | 私有仓库里规则集提示"不会强制执行" | GitHub 免费账户不支持私有仓库分支保护 | 学生可申请 GitHub Student Pack 免费升 Pro；或改回 public；或装本地钩子 `./scripts/install_git_hooks.sh` |
+| 14 | 跑标定/演示时 `❌ 安全层中止：温度读回数量异常：期望 10，实际 0`，SDK 日志 `request timeout (50ms)` | CAN 单帧接收超时（SDK 默认 50ms）；经 usbipd 转发或 50Hz 流送+高频读回时偶发 >50ms 抖动，SDK 返回空列表 | 已在 `config/o10_config.yaml` 的 `comm.frame_recv_timeout_ms: 150` + `read_retries: 3` 兜住；再执行 `sudo ip link set can0 txqueuelen 1000`（或重跑 `./scripts/bringup_can.sh`） |
 
 > **"插好真机后一键任务报没有 can0"**：现在 `bringup_can.sh` / `smoke_real.sh` / `pre_demo_check.sh`
 > 都会自动补上 `usbipd attach` → 加载驱动 → 配置 1M/5M FD。要做到**不弹密码**，先做一次性：

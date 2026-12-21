@@ -212,5 +212,9 @@ ip link set "${IFACE}" down 2>/dev/null || true
 ip link set "${IFACE}" up type can bitrate "${BITRATE}" dbitrate "${DBITRATE}" \
     sample-point 0.8 dsample-point 0.75 fd on
 
+# 发送队列默认只有 10。50Hz 流送 + 每周期读错误/温度/电流时，队列容易排队到 >50ms，
+# 表现为 SDK 报 "request timeout (50ms)"、读回空列表 → 误判通讯异常中止。放大到 1000。
+ip link set "${IFACE}" txqueuelen 1000 2>/dev/null || true
+
 ip -details link show "${IFACE}"
 log "${IFACE} is UP. 查看流量：candump ${IFACE}"

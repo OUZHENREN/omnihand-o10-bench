@@ -52,7 +52,11 @@ python3 demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 3 --speed 1
 python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 2 --speed 0.5
 ```
 
-## 5. 收工
+## 5. 收工与日志
+
+有进展就记：当天 `docs/worklogs/` 追加一节，记完**立刻**跑 `./scripts/sync_obsidian.sh`（不使用定时任务）。
+
+## 6. 收工
 
 ```bash
 python3 scripts/open_pose.py --yes   # 张开

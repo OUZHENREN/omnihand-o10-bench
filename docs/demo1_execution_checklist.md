@@ -16,6 +16,7 @@
 
 | 物体 | 抓法 | 仿真姿态 | scale | 建议电流起点 | 备注 |
 | :--- | :--- | :--- | ---: | ---: | :--- |
+| **球（50 mm 塑料硬球）** | **power** | power | 0.65 | 250–300 mA | **先抓这个**；光滑要够电流防滑，三指包住 |
 | 海绵块 | power | power | 0.70 | 250–300 mA | 软、怕压扁，先小后大 |
 | 纸杯 | pinch | index_thumb_pinch | 0.625 | 250–300 mA | 薄壁，别夹塌 |
 | 积木 | pinch | index_thumb_pinch | 0.95 | 250 mA | 硬物，位置闭合为主 |
@@ -25,6 +26,8 @@
 ## 2. 每类物体：先标定电流窗口（每类一次）
 
 ```bash
+# 球（50 mm 塑料硬球，先抓这个）
+python3 scripts/calibrate_grasp.py --object 球 --pose power --currents 250,300,350 --hold 2 --yes --interactive --speed-scale 0.3
 # 软物/捏合类
 python3 scripts/calibrate_grasp.py --object 纸杯 --pose index_thumb_pinch --currents 200,250,300,350 --hold 2 --yes --interactive --speed-scale 0.3
 # 硬物
@@ -36,6 +39,8 @@ python3 scripts/calibrate_grasp.py --object 积木 --pose index_thumb_pinch --cu
 ## 3. 正式 10 次（每类 10 次，务必如实记结果）
 
 ```bash
+# 球（50 mm 塑料硬球）
+python3 demos/demo1_grasp/grasp_demo.py --object 球 --pose power --yes --squeeze-current 300 --hold 1.5 --record --operator 高源 --speed-scale 0.3
 # 软物：限力挤压
 python3 demos/demo1_grasp/grasp_demo.py --object 纸杯 --yes --squeeze-current 300 --hold 1.5 --record --operator 高源 --speed-scale 0.3
 # 硬物：接触闭合（不加 --squeeze-current）

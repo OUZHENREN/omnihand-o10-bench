@@ -67,6 +67,7 @@ OBJECTS: dict[str, dict] = {
     "矿泉水瓶": {"kind": "cylinder", "size": (0.025, 0.100), "grasp": "power", "quat": (0.70710678, 0.70710678, 0.0, 0.0)},
     "积木": {"kind": "box", "size": (0.015, 0.015, 0.015), "grasp": "pinch"},
     "酸奶瓶": {"kind": "cylinder", "size": (0.025, 0.060), "grasp": "pinch", "quat": (0.70710678, 0.70710678, 0.0, 0.0)},
+    "球": {"kind": "sphere", "size": (0.025,), "grasp": "power"},
 }
 GRASP_SPEC = {
     "pinch": {"pose": "index_thumb_pinch", "need": ("thumb", "index"), "allow": ("thumb", "index")},
@@ -98,7 +99,11 @@ def build_model(obj: dict):
     spec = mujoco.MjSpec.from_file(str(SCENE))
     body = spec.worldbody.add_body(name="obj", pos=[0.5, 0.5, 0.5])
     body.add_freejoint(name="obj_free")
-    gtype = mujoco.mjtGeom.mjGEOM_BOX if obj["kind"] == "box" else mujoco.mjtGeom.mjGEOM_CYLINDER
+    gtype = {
+        "box": mujoco.mjtGeom.mjGEOM_BOX,
+        "cylinder": mujoco.mjtGeom.mjGEOM_CYLINDER,
+        "sphere": mujoco.mjtGeom.mjGEOM_SPHERE,
+    }[obj["kind"]]
     body.add_geom(name="obj", type=gtype, size=list(obj["size"]), rgba=[1.0, 0.2, 0.2, 1.0])
     return spec.compile()
 

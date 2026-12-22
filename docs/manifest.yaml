@@ -88,3 +88,5 @@ scripts:
   - { path: sim/tune_pinch.py,     group: 仿真, title: 搜捏合姿态,        owner: fenglianpeng }
   - { path: sim/train_smoke.py,    group: 仿真, title: RL 训练冒烟,       owner: fenglianpeng }
   - { path: sim/demo1_grasp_screen.py, group: 仿真, title: Demo1 抓取姿态仿真筛选, owner: gaoyuan }
+  - { path: sim/grasp_rl_env.py,     group: 仿真, title: 最小抓取 RL 环境,    owner: gaoyuan }
+  - { path: sim/train_grasp_rl.py,   group: 仿真, title: 抓取 RL 短训验证,     owner: gaoyuan }

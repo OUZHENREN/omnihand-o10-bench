@@ -131,6 +131,8 @@
 | `sim/tune_pinch.py` | 搜捏合姿态 | 冯连鹏 |
 | `sim/train_smoke.py` | RL 训练冒烟 | 冯连鹏 |
 | `sim/demo1_grasp_screen.py` | Demo1 抓取姿态仿真筛选 | 高源 |
+| `sim/grasp_rl_env.py` | 最小抓取 RL 环境 | 高源 |
+| `sim/train_grasp_rl.py` | 抓取 RL 短训验证 | 高源 |
 
 ## 5. 每日流程
 

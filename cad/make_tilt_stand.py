@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""O10 可调角度底座（3 挡：0°/竖直、30°、45°）。
+"""O10 可调角度底座 v2（3 挡：0°/竖直、30°、45°），向后倾。
 
-结构：
-  - 固定底座 180×140×12 + 两侧立夹板（y=±35，厚 10），铰轴孔 Ø8 在 (x=0,z=84)；
-  - 两侧夹板沿 R≈40 的圆弧开 3 个定位孔（对应平台 0/30/45°），插 Ø6 销定位；
-  - 可转平台（120×100×16）顶面保留手接口：Φ32.0×2.2 沉台 + Φ27 走线孔 + 4×M6(PCD50)；
-  - 平台后下方带铰耳与定位耳，绕 Y 轴在铰轴上转，插销锁 3 个角度。
+参照旧底座（O10_Stand_Base_v2）尺寸：
+  - 底板 180×140×12 / R12；
+  - 平台顶面按旧底座顶盘做成 Φ70×16，接口一致：Φ32.0×2.2 沉台 + Φ27 走线孔 + 4×Φ8(M6 热熔螺母，PCD50/45°)；
+  - 原手法兰可直接装。
+
+结构：固定底板 + 两侧夹板（铰轴 Ø8 在 z=100、沿弧 3 个 Ø6.6 孔对应 0/30/45°）+ 可转平台（向后倾 = 平台前沿抬升）。
+锁定：Ø8 铰轴螺栓 + 旋钮螺栓（M6 旋钮穿过夹板与平台锁耳，插到某孔即某挡）。
 
 用法：
-    python3 cad/make_tilt_stand.py            # 生成 0/30/45 三个 STEP/STL + 预览
+    python3 cad/make_tilt_stand.py            # 0/30/45 三挡 STEP/STL + 旋钮
     python3 cad/make_tilt_stand.py --render
 """
 
@@ -23,109 +25,97 @@ import cadquery as cq
 OUT = Path(__file__).resolve().parent
 
 BASE_W, BASE_D, BASE_T = 180.0, 140.0, 12.0
-CHEEK_T = 10.0
-CHEEK_Y = 45.0          # 夹板中心 y
-PIVOT_Z = 100.0         # 铰轴高度
-PIVOT_R = 8.0 / 2       # 铰轴孔半径
-LOCK_R = 6.0 / 2        # 定位销孔半径
-PLAT_W, PLAT_D, PLAT_T = 90.0, 76.0, 16.0
-ARC_R = math.hypot(40.0, 8.0)  # 定位耳相对铰轴的距离
+BASE_R = 12.0
+CHEEK_Y, CHEEK_T = 45.0, 10.0
+CHEEK_H = 110.0
+PIVOT_Z = 100.0          # 铰轴高度（保持原 z）
+PIVOT_R = 4.0            # Ø8
+LOCK_R = 3.3             # Ø6.6
+PLATE_R, PLATE_T = 35.0, 16.0   # Φ70 × 16（同旧底座顶盘）
+LOCK_LOCAL = (-50.0, 6.0)       # 平台锁耳销孔（相对铰轴，局部 x,z）
+KNOB_R, KNOB_T = 14.0, 12.0
+
+
+def lock_world(theta_deg: float) -> tuple[float, float]:
+    """锁耳销孔在向后倾 theta 后的世界 (x,z)。平台绕 Y 轴转 -theta（前沿抬升）。"""
+    a = -math.radians(theta_deg)
+    lx, lz = LOCK_LOCAL
+    x = lx * math.cos(a) + lz * math.sin(a)
+    z = PIVOT_Z + (-lx * math.sin(a) + lz * math.cos(a))
+    return (x, z)
 
 
 def build_fixed() -> cq.Workplane:
     base = cq.Workplane("XY").box(BASE_W, BASE_D, BASE_T, centered=(True, True, False))
-    base = base.edges("|Z").fillet(12)
-    cheeks = None
+    base = base.edges("|Z").fillet(BASE_R)
     for sy in (-1, 1):
         ch = (
             cq.Workplane("XY")
-            .box(80, CHEEK_T, 128, centered=(True, True, False))
+            .box(80, CHEEK_T, CHEEK_H, centered=(True, True, False))
             .translate((-20, sy * CHEEK_Y, BASE_T))
         )
-        cheeks = ch if cheeks is None else cheeks.union(ch)
-    fixed = base.union(cheeks)
-    # 铰轴孔
-    fixed = fixed.cut(
-        cq.Workplane("XZ").workplane(offset=-60)
-        .center(0, PIVOT_Z)
-        .circle(PIVOT_R)
-        .extrude(120)
-    )
-    # 3 个定位孔（对应平台 0/30/45°）
-    for ang in (0.0, 30.0, 45.0):
-        p = lock_hole_world(ang)
-        fixed = fixed.cut(
-            cq.Workplane("XZ").workplane(offset=-60).center(p[0], p[1]).circle(LOCK_R).extrude(120)
-        )
-    return fixed
-
-
-def lock_hole_world(angle_deg: float) -> tuple[float, float]:
-    """定位耳上的销孔（相对铰轴 (-40, +8)）绕 Y 转 θ 后的世界 (x,z)。"""
-    th = math.radians(angle_deg)
-    dx, dz = -40.0, 8.0
-    x = dx * math.cos(th) + dz * math.sin(th)
-    z = PIVOT_Z + (-dx * math.sin(th) + dz * math.cos(th))
-    return (x, z)
+        base = base.union(ch)
+    # 铰轴孔 Ø8（沿 Y）
+    base = base.cut(cq.Workplane("XZ").workplane(offset=-70).center(0, PIVOT_Z).circle(PIVOT_R).extrude(140))
+    # 3 挡定位孔 Ø6.6
+    for th in (0.0, 30.0, 45.0):
+        x, z = lock_world(th)
+        base = base.cut(cq.Workplane("XZ").workplane(offset=-70).center(x, z).circle(LOCK_R).extrude(140))
+    return base
 
 
 def build_moving() -> cq.Workplane:
-    """局部坐标：铰轴在原点。平台在前上方，接口在顶面。"""
-    plat = cq.Workplane("XY").box(PLAT_W, PLAT_D, PLAT_T, centered=(False, True, False))  # x0..W, z0..T
-    plat = plat.translate((10, 0, 0))  # x 10..130，铰轴在 x=0 前沿
+    """局部铰轴在原点；平台在前上方，向后倾时前沿抬升。"""
+    plate = cq.Workplane("XY").workplane(offset=0).center(PLATE_R, 0).circle(PLATE_R).extrude(PLATE_T)
     # 铰耳（包住原点）
-    hinge = cq.Workplane("XY").box(30, PLAT_D, 40, centered=(True, True, False)).translate((5, 0, -24))
-    # 定位耳（伸到后方 -40，抬到 +8）
-    locktab = cq.Workplane("XY").box(46, 56, 30, centered=(True, True, False)).translate((-30, 0, 0))
-    mv = plat.union(hinge).union(locktab)
-    # 铰轴孔（沿 Y）
-    mv = mv.cut(cq.Workplane("XZ").workplane(offset=-60).center(0, 0).circle(PIVOT_R).extrude(120))
-    # 定位销孔（局部 -40,+8，沿 Y）
-    mv = mv.cut(cq.Workplane("XZ").workplane(offset=-60).center(-40, 8).circle(LOCK_R).extrude(120))
-
-    cx, cz = 55.0, PLAT_T  # 接口中心在顶面
-    # Φ32.0×2.2 沉台
-    mv = mv.cut(cq.Workplane("XY").workplane(offset=cz - 2.2).center(cx, 0).circle(16.0).extrude(2.3))
-    # Φ27 走线孔
-    mv = mv.cut(cq.Workplane("XY").workplane(offset=-1).center(cx, 0).circle(13.5).extrude(cz + 2))
-    # 4×M6 热熔螺母孔（PCD50，45° 起，Φ8 通）
+    hinge = cq.Workplane("XY").box(26, 2 * PLATE_R, 20, centered=(True, True, False)).translate((0, 0, -14))
+    # 锁耳（伸到后方，销孔局部 (-35,+6)）
+    lug = cq.Workplane("XY").box(60, 40, 16, centered=(True, True, False)).translate((-28, 0, 0))
+    mv = plate.union(hinge).union(lug)
+    # 铰轴孔
+    mv = mv.cut(cq.Workplane("XZ").workplane(offset=-45).center(0, 0).circle(PIVOT_R).extrude(90))
+    # 锁耳销孔（局部 -35,+6）
+    mv = mv.cut(cq.Workplane("XZ").workplane(offset=-30).center(-50, 6).circle(LOCK_R).extrude(60))
+    # 顶面接口（与旧底座一致）
+    cx = PLATE_R
+    mv = mv.cut(cq.Workplane("XY").workplane(offset=PLATE_T - 2.2).center(cx, 0).circle(16.0).extrude(2.3))
+    mv = mv.cut(cq.Workplane("XY").workplane(offset=-1).center(cx, 0).circle(13.5).extrude(PLATE_T + 2))
     for k in range(4):
         a = math.radians(45 + 90 * k)
         mv = mv.cut(
             cq.Workplane("XY").workplane(offset=-1)
             .center(cx + 25 * math.cos(a), 25 * math.sin(a))
             .circle(4.0)
-            .extrude(cz + 2)
+            .extrude(PLATE_T + 2)
         )
     return mv
 
 
-def assemble(angle_deg: float):
-    fixed = build_fixed()
-    mv = build_moving().rotate((0, 0, 0), (0, 1, 0), angle_deg).translate((0, 0, PIVOT_Z))
-    return fixed, mv
+def knob_parts(theta_deg: float):
+    """旋钮螺栓：Ø6.6 杆 + Ø28 旋钮头，沿 Y 穿出外侧夹板。"""
+    x, z = lock_world(theta_deg)
+    shaft = cq.Solid.makeCylinder(3.3, 42, cq.Vector(x, 20, z), cq.Vector(0, 1, 0))
+    knob = cq.Solid.makeCylinder(KNOB_R, KNOB_T, cq.Vector(x, 50, z), cq.Vector(0, 1, 0))
+    return [shaft, knob]
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="O10 可调角度底座（0/30/45°）")
+    parser = argparse.ArgumentParser(description="O10 可调角度底座 v2（向后倾 0/30/45°）")
     parser.add_argument("--render", action="store_true")
     args = parser.parse_args()
 
-    for ang in (0.0, 30.0, 45.0):
-        fixed, mv = assemble(ang)
-        comp = cq.Compound.makeCompound([fixed.val(), mv.val()])
-        tag = {0.0: "00", 30.0: "30", 45.0: "45"}[ang]
-        step = OUT / f"O10_TiltStand_{tag}.step"
-        stl = OUT / f"O10_TiltStand_{tag}.stl"
-        cq.exporters.export(comp, str(step))
-        cq.exporters.export(comp, str(stl), tolerance=0.05)
-        print(f"✅ {step.name} / {stl.name}")
-
-    # 也导出一个 0° 的主件名，方便直接引用
-    fixed, mv = assemble(0.0)
-    comp = cq.Compound.makeCompound([fixed.val(), mv.val()])
-    cq.exporters.export(comp, str(OUT / "O10_TiltStand.step"))
-    cq.exporters.export(comp, str(OUT / "O10_TiltStand.stl"), tolerance=0.05)
+    for th in (0.0, 30.0, 45.0):
+        fixed = build_fixed()
+        mv = build_moving().rotate((0, 0, 0), (0, 1, 0), -th).translate((0, 0, PIVOT_Z))
+        solids = [fixed.val(), mv.val(), *knob_parts(th)]
+        comp = cq.Compound.makeCompound(solids)
+        tag = {0.0: "00", 30.0: "30", 45.0: "45"}[th]
+        cq.exporters.export(comp, str(OUT / f"O10_TiltStand_{tag}.step"))
+        cq.exporters.export(comp, str(OUT / f"O10_TiltStand_{tag}.stl"), tolerance=0.05)
+        print(f"✅ O10_TiltStand_{tag}.step / .stl")
+        if th == 0.0:
+            cq.exporters.export(comp, str(OUT / "O10_TiltStand.step"))
+            cq.exporters.export(comp, str(OUT / "O10_TiltStand.stl"), tolerance=0.05)
 
     if args.render:
         import matplotlib
@@ -136,8 +126,8 @@ def main() -> int:
         from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
         fig = plt.figure(figsize=(15, 5))
-        for i, ang in enumerate((0.0, 30.0, 45.0), start=1):
-            tag = {0.0: "00", 30.0: "30", 45.0: "45"}[ang]
+        for i, th in enumerate((0.0, 30.0, 45.0), start=1):
+            tag = {0.0: "00", 30.0: "30", 45.0: "45"}[th]
             mesh = trimesh.load(str(OUT / f"O10_TiltStand_{tag}.stl"))
             ax = fig.add_subplot(1, 3, i, projection="3d")
             ax.add_collection3d(
@@ -148,8 +138,8 @@ def main() -> int:
             ax.set_ylim(lo[1], hi[1])
             ax.set_zlim(0, max(hi[2], 1))
             ax.set_box_aspect((hi[0] - lo[0], hi[1] - lo[1], hi[2]))
-            ax.view_init(elev=22, azim=-58)
-            ax.set_title(f"{int(ang)}°")
+            ax.view_init(elev=20, azim=-58)
+            ax.set_title(f"back-tilt {int(th)}°")
         fig.tight_layout()
         png = OUT / "O10_TiltStand_preview.png"
         fig.savefig(png, dpi=140)

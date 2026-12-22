@@ -5,7 +5,12 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from demos.demo1_grasp.analyze_results import load_rows, render_markdown, summarize
+from demos.demo1_grasp.analyze_results import (
+    is_grasp_record,
+    load_rows,
+    render_markdown,
+    summarize,
+)
 
 HEADER = ["timestamp", "operator", "object", "pose", "speed_scale", "hold_s", "result", "notes"]
 
@@ -63,3 +68,12 @@ def test_render_markdown_contains_key_numbers():
     assert "总次数：**1**" in text
     assert "海绵块" in text
     assert "100.0%" in text
+
+
+def test_is_grasp_record_filters_out_calibration_csv(tmp_path):
+    grasp = make_csv(tmp_path, [["t", "op", "纸杯", "pinch", "1", "1", "ok", ""]])
+    assert is_grasp_record(grasp) is True
+
+    calib = tmp_path / "grasp_calib_test.csv"
+    calib.write_text("timestamp,object,pose,current_cmd_ma,peak_current_ma,mean_current_ma,angles_after,slipped,notes\n", encoding="utf-8")
+    assert is_grasp_record(calib) is False

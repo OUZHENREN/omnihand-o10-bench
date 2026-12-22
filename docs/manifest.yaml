@@ -30,6 +30,7 @@ docs:
   - { path: docs/safety_audit.md,     title: 安全审计（25 项风险）, owner: lead, audience: [all], when: 每次演示前, note: 必读 + 检查清单 }
   - { path: docs/grasp_control.md,    title: 抓取力控与标定,     owner: gaoyuan, audience: [gaoyuan], when: 调抓取参数, note: 接触判据/电流标定/1.5A 表 }
   - { path: docs/demos.md,            title: Demo 说明与分工排期, owner: lead, audience: [all], when: 规划与验收, note: W1–W4 排期 }
+  - { path: docs/demo1_execution_checklist.md, title: Demo 1 上机执行清单, owner: gaoyuan, audience: [gaoyuan], when: 每次上机前, note: 4 类物体参数/记录/判定 }
   - { path: docs/readiness.md,        title: 上机就绪清单,       owner: lead, audience: [all], when: 开工前, note: 现状已更新 }
   - { path: docs/faq.md,              title: 常见坑（13 条）,    owner: lead, audience: [all], when: 出问题先查, note: 报错对照表 }
   - { path: docs/sim_setup_wsl.md,    title: 仿真环境（WSL）,    owner: fenglianpeng, audience: [fenglianpeng], when: 装仿真环境, note: MUJOCO_GL/CUDA/SB3 }

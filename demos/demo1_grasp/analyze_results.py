@@ -28,6 +28,19 @@ def load_rows(paths: list[Path]) -> list[dict]:
     return rows
 
 
+def is_grasp_record(path: Path) -> bool:
+    """判断 CSV 是否是抓取记录（表头含 object/result）。
+
+    结果目录里还会混有 grasp_calib_*/其它 CSV，若不加过滤会被当成失败样本，把成功率算错。
+    """
+    try:
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            header = f.readline()
+    except OSError:
+        return False
+    return "object" in header and "result" in header
+
+
 def success(row: dict) -> bool:
     return str(row.get("result", "")).strip().lower() == "ok"
 
@@ -116,9 +129,12 @@ def main() -> int:
     parser.add_argument("--out", default=None, help="图表输出路径，默认同目录 success_rate.png")
     args = parser.parse_args()
 
-    paths = sorted(Path(args.dir).glob("*.csv"))
+    paths = [p for p in sorted(Path(args.dir).glob("*.csv")) if is_grasp_record(p)]
     if not paths:
-        print(f"没有找到 CSV：{args.dir}（先跑 grasp_demo.py --record）", file=sys.stderr)
+        print(
+            f"没有找到抓取记录 CSV（需含 object/result 列）：{args.dir}（先跑 grasp_demo.py --record）",
+            file=sys.stderr,
+        )
         return 1
 
     summary = summarize(load_rows(paths))

@@ -41,3 +41,10 @@ def test_screen_cup_finds_pinch_grasp():
     assert r["ok"] is True
     assert r["counts"]["thumb"] >= 1 and r["counts"]["index"] >= 1
     assert 0.0 <= r["penetration_mm"] <= 8.0
+
+
+def test_screen_sponge_finds_power_grasp():
+    r = g.screen_object("海绵块", g.OBJECTS["海绵块"], quick=False)
+    assert r["grasp"] == "power"
+    assert r["ok"] is True
+    assert all(r["counts"][f] >= 1 for f in ("thumb", "index", "middle"))

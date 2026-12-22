@@ -241,12 +241,12 @@ def screen_object(name: str, obj: dict, quick: bool = False) -> dict:
     # 局部细化：best 的 scale 附近 + 三维偏移（沿轴 + 两个垂直方向）
     if best is not None:
         axis = np.array([0.0, 0.0, 1.0])
-        for scale in np.linspace(max(0.05, best["scale"] - 0.1), min(1.05, best["scale"] + 0.1), 5):
+        for scale in np.linspace(max(0.05, best["scale"] - 0.2), min(1.05, best["scale"] + 0.2), 5):
             anchor, axis = anchor_axis(model, data, obj["grasp"], base, scale, obj)
             u, v = basis(axis)
-            for dt in np.linspace(-0.008, 0.008, 5):
-                for du in (-0.008, 0.0, 0.008):
-                    for dv in (-0.008, 0.0, 0.008):
+            for dt in np.linspace(-0.03, 0.03, 7):
+                for du in np.linspace(-0.02, 0.02, 5):
+                    for dv in np.linspace(-0.02, 0.02, 5):
                         center = anchor + dt * axis + du * u + dv * v
                         cand = evaluate(model, data, obj_gid, base, obj["grasp"], scale, center, g["need"], g["allow"], obj.get("quat", (1.0, 0.0, 0.0, 0.0)))
                         cand["offset_mm"] = round(float(dt) * 1000, 1)

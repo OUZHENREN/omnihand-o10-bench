@@ -86,3 +86,46 @@ def test_peace_fit_thumb_just_touches_without_penetration(model):
     assert thumb and ring and pinky
     assert 0.0 <= gap(thumb, pinky) <= 3.0, f"拇指-小指间隙 {gap(thumb, pinky):.2f} mm 不在 0~3 mm"
     assert 0.0 <= gap(thumb, ring) <= 8.0, f"拇指-无名指间隙 {gap(thumb, ring):.2f} mm 过大或穿模"
+
+
+def test_flow_sequence_commands_stay_in_mjcf_limits(model, make_hand):
+    """连招（比耶 → 握拳 → 比中指）每条下发指令都在 MJCF 限位内，且单步不跳变。"""
+    from demos.demo1_grasp.fixed_demos import DEMOS
+
+    guard, fake = make_hand(angles=[0.0] * 10, trajectory_mode="stream")
+    for pose_name in DEMOS["flow"]["poses"]:
+        guard.move_to(get_pose(pose_name), speed_scale=1.2)
+
+    previous = [0.0] * 10
+    for index, command in enumerate(fake.commands, start=1):
+        _check_command(model, command, f"flow 第 {index} 条指令")
+        step = max(abs(a - b) for a, b in zip(previous, command, strict=True))
+        assert step <= guard.max_step_rad + 1e-9, f"第 {index} 条指令单步 {step:.3f} rad 超限"
+        previous = command
+
+
+def test_flow_sequence_has_no_self_penetration(model):
+    """三段姿态之间（含段间过渡）右手自身不得穿模：最小间隙 ≥ 0。"""
+    data = mujoco.MjData(model)
+    poses = [get_pose(p) for p in ("peace_fit", "fist", "middle")]
+
+    def apply(angles):
+        data.qpos[:] = 0
+        for name, value in zip(ACTIVE_JOINT_NAMES, angles, strict=True):
+            jid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
+            data.qpos[model.jnt_qposadr[jid]] = float(value)
+        mujoco.mj_forward(model, data)
+
+    def r_bodies(contact):
+        a = model.body(model.geom_bodyid[contact.geom1]).name or ""
+        b = model.body(model.geom_bodyid[contact.geom2]).name or ""
+        return a, b
+
+    for start, end in zip(poses, poses[1:], strict=False):
+        for k in range(21):
+            t = k / 20
+            apply([x + (y - x) * t for x, y in zip(start, end, strict=True)])
+            for contact in data.contact[: data.ncon]:
+                a, b = r_bodies(contact)
+                if a.startswith("R_") and b.startswith("R_") and a != b:
+                    assert float(contact.dist) > -0.0005, f"{a}~{b} 穿模 {contact.dist * 1000:.2f} mm"

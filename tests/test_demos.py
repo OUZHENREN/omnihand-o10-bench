@@ -154,12 +154,36 @@ def test_peace_pose_semantics():
 def test_fixed_demos_has_peace_entry():
     from demos.demo1_grasp.fixed_demos import DEMOS
 
-    assert set(DEMOS) == {"quick", "pinch", "peace", "peace_fit"}
+    assert set(DEMOS) == {"quick", "pinch", "peace", "peace_fit", "flow"}
     assert DEMOS["peace"]["pose"] == "peace"
     for name, cfg in DEMOS.items():
-        assert {"pose", "desc", "speed", "hold"} <= set(cfg), name
+        assert {"desc", "speed", "hold"} <= set(cfg), name
+        assert ("pose" in cfg) ^ ("poses" in cfg), f"{name} 必须且只能有 pose 或 poses 之一"
         assert 0 < cfg["speed"] <= 1.5, name
         assert 0 <= cfg["hold"] <= 3, name
+
+
+def test_flow_sequence_is_peace_fist_middle_at_speed_12():
+    """连招 = 比耶 → 握拳 → 比中指；速度沿用比耶真机验证过的 1.2。"""
+    from demos.demo1_grasp.fixed_demos import DEMOS
+
+    cfg = DEMOS["flow"]
+    assert cfg["poses"] == ["peace_fit", "fist", "middle"]
+    assert cfg["speed"] == 1.2
+    for name in cfg["poses"]:
+        assert len(get_pose(name)) == 10
+
+
+def test_middle_pose_semantics():
+    """比中指：中指伸展，食指/无名指/小指收拢，拇指压住收起的手指。"""
+    angles = get_pose("middle")
+    assert angles[5] < 0.1     # 中指伸展
+    assert angles[4] > 1.3     # 食指收拢
+    assert angles[7] > 1.3     # 无名指收拢
+    assert angles[9] > 1.3     # 小指收拢
+    assert angles[0] > 0.8     # 拇指 roll 压向掌心
+    assert angles[1] < -1.3    # 拇指内收
+    assert angles[2] > 0.8     # 拇指屈曲压住收起的指背
 
 
 def test_peace_tight_presses_thumb_harder():

@@ -249,6 +249,21 @@
       "problemMatcher": []
     },
     {
+      "label": "㉜ 一键连招（比耶→握拳→中指 · speed 1.2）",
+      "detail": "点一下即可：自动拉起 can0（usbipd attach + 驱动 + 1M/5M FD）→ 比耶（peace_fit）→ 握拳 → 比中指，段间不张开、每段保持 1.0 s、speed 1.2（与之前比耶一致）。真机会动：确认 24 V / 限流 1.50 A、底座固定、周围 30 cm 无人再运行；异常直接按电源 OFF。",
+      "type": "shell",
+      "command": "./scripts/bringup_can.sh && .venv/bin/python demos/demo1_grasp/fixed_demos.py --demo flow --yes --cycles 1 --speed 1.2 --hold 1.0",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "DSH: 启动 Web",
       "detail": "运行 dsh web；终端里会打印地址（默认 http://127.0.0.1:3080）。",
       "type": "shell",

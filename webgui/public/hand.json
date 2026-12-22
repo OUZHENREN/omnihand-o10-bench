@@ -1237,6 +1237,18 @@
    "R_ring_pip_joint": 1.42,
    "R_pinky_abad_joint": 0.18,
    "R_pinky_pip_joint": 1.42
+  },
+  "middle": {
+   "R_thumb_roll_joint": 0.86,
+   "R_thumb_abad_joint": -1.44,
+   "R_thumb_mcp_joint": 0.84,
+   "R_index_abad_joint": -0.16,
+   "R_index_pip_joint": 1.42,
+   "R_middle_pip_joint": 0.0,
+   "R_ring_abad_joint": 0.16,
+   "R_ring_pip_joint": 1.42,
+   "R_pinky_abad_joint": 0.18,
+   "R_pinky_pip_joint": 1.42
   }
  }
 }

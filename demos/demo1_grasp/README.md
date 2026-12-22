@@ -6,8 +6,8 @@
 
 | 文件 | 作用 |
 | :--- | :--- |
-| `poses.py` | 抓握姿态库（`open` / `pre_grasp` / `pinch` / `power` / `fist` / `index_thumb_pinch` / `peace`），支持 `config/poses.yaml` 标定覆盖并按官方限位校验 |
-| `fixed_demos.py` | 三个固定演示动作：`quick`（握拳 ↔ 张开）、`pinch`（食指+拇指捏合，其余三指保持张开）、`peace`（比耶） |
+| `poses.py` | 抓握姿态库（`open` / `pre_grasp` / `pinch` / `power` / `fist` / `index_thumb_pinch` / `peace` / `middle`），支持 `config/poses.yaml` 标定覆盖并按官方限位校验 |
+| `fixed_demos.py` | 固定演示动作：`quick`（握拳 ↔ 张开）、`pinch`（食指+拇指捏合）、`peace`（比耶）、`flow`（比耶 → 握拳 → 比中指连招） |
 | `grasp_demo.py` | 最小闭环：张开 → 预抓握 → 限力挤压/接触闭合 → 保持 → 张开，可写 CSV |
 | `sweep_grasp.py` | **参数扫描**：在预抓握与目标姿态之间按深度逐档闭合，张开后再人工记录结果 |
 | `analyze_results.py` | 汇总 CSV → 成功率表 + 柱状图 |
@@ -27,6 +27,10 @@ python3 demos/demo1_grasp/fixed_demos.py --demo quick --yes --cycles 3 --speed 1
 python3 demos/demo1_grasp/fixed_demos.py --demo pinch --yes --cycles 2 --speed 0.5
 python3 demos/demo1_grasp/fixed_demos.py --demo peace --yes --cycles 2
 # 或直接点 VS Code 任务「㉚ 一键比耶（speed 1.2）」（自动拉起 can0，跑 3 次）
+
+# 连招：比耶 → 握拳 → 比中指（段间不张开，speed 1.2，每段停 1.0 s）
+python3 demos/demo1_grasp/fixed_demos.py --demo flow --yes --cycles 1
+# 或点 VS Code 任务「㉜ 一键连招（比耶→握拳→中指 · speed 1.2）」
 
 # 想手调姿态：MuJoCo 窗口里拖滑块，关窗口即打印角度，--save 直接写 poses.yaml
 python3 scripts/tune_pose_mujoco.py --init peace --save peace_tuned
@@ -49,6 +53,7 @@ python3 demos/demo1_grasp/sweep_grasp.py --pose power --depths 0.8 0.9 --object 
 | `peace` | 比耶手势 `peace` | 食指+中指伸展、无名指+小指收拢、拇指压住；V 张角受机构限制约 14°（只有食指能侧摆） |
 | `peace_tight` | 比耶·加强啮合 | 拇指 roll 0.80 / abad -1.60 / mcp 0.84，指腹贴到收起的小指上（仿真 0.92 mm 间隙） |
 | `peace_fit` | 比耶·刚好贴上 | roll 0.86 / abad -1.44 / mcp 0.84，稳态拇指-小指 1.3 mm（视觉贴住、不压死），一键任务用它 |
+| `middle` | 比中指 | 中指伸展、食指/无名指/小指收拢、拇指压住（沿用 `peace_fit` 拇指值）；仿真：右手 0 接触，中指与两侧各 ≈3.1 mm |
 
 > 可通过 `scripts/calibrate_poses.py --capture <名>` 将实测微调后的姿态写入 `config/poses.yaml`，`get_pose()` 会自动优先使用标定值。
 

@@ -31,7 +31,7 @@ WALL_X0, WALL_X1 = -95.0, -15.0   # 侧壁 x 范围
 WALL_TOP = 132.0
 BACK_X0, BACK_X1 = -95.0, -82.0
 # 铰轴
-PIVOT_X, PIVOT_Z = -45.0, 110.0
+PIVOT_X, PIVOT_Z = -45.0, 100.0
 PIVOT_R = 4.0        # Ø8
 LOCK_R = 3.3         # Ø6.6
 # 平台（Φ70×16，接口同旧底座）

@@ -136,6 +136,14 @@ def main() -> int:
             cq.exporters.export(comp, str(OUT / "O10_TiltStand.stl"), tolerance=0.05)
     export_pins()
     print("✅ pins")
+    # 分件导出（实际打印用：固定底座一件 + 平台一件 + 销）
+    fx = build_fixed()
+    mv = build_moving()
+    cq.exporters.export(fx, str(OUT / "O10_TiltStand_Fixed.step"))
+    cq.exporters.export(fx, str(OUT / "O10_TiltStand_Fixed.stl"), tolerance=0.05)
+    cq.exporters.export(mv, str(OUT / "O10_TiltStand_Platform.step"))
+    cq.exporters.export(mv, str(OUT / "O10_TiltStand_Platform.stl"), tolerance=0.05)
+    print("✅ split parts: Fixed / Platform")
 
     if args.render:
         import matplotlib

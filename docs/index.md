@@ -130,6 +130,7 @@
 | `sim/urdf_check.py` | URDF 与限位一致性 | 冯连鹏 |
 | `sim/tune_pinch.py` | 搜捏合姿态 | 冯连鹏 |
 | `sim/train_smoke.py` | RL 训练冒烟 | 冯连鹏 |
+| `sim/demo1_grasp_screen.py` | Demo1 抓取姿态仿真筛选 | 高源 |
 
 ## 5. 每日流程
 

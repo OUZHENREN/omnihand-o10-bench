@@ -87,3 +87,4 @@ scripts:
   - { path: sim/urdf_check.py,     group: 仿真, title: URDF 与限位一致性, owner: fenglianpeng }
   - { path: sim/tune_pinch.py,     group: 仿真, title: 搜捏合姿态,        owner: fenglianpeng }
   - { path: sim/train_smoke.py,    group: 仿真, title: RL 训练冒烟,       owner: fenglianpeng }
+  - { path: sim/demo1_grasp_screen.py, group: 仿真, title: Demo1 抓取姿态仿真筛选, owner: gaoyuan }
